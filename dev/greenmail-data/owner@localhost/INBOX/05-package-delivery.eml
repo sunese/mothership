@@ -1,0 +1,20 @@
+From: ParcelGo <noreply@parcelgo.example>
+To: owner@localhost
+Subject: Your parcel is ready for pickup
+Date: Sun, 15 Nov 2026 14:22:00 +0100
+Message-ID: <pickup-5520918@parcelgo.example>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Your parcel 5520918 has arrived at the pickup point:
+
+  Netto, Jagtvej 45
+  Open daily 07:00-22:00
+
+Pickup code: 4417
+
+The parcel will be returned to the sender if not picked up
+before 22 November 2026.
+
+ParcelGo

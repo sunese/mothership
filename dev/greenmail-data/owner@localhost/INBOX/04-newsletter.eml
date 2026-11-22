@@ -1,0 +1,31 @@
+From: The Weekly Byte <newsletter@weeklybyte.example>
+To: owner@localhost
+Subject: The Weekly Byte #212: event sourcing, Go 1.27 and a tiny LLM benchmark
+Date: Fri, 13 Nov 2026 07:00:00 +0000
+Message-ID: <wb-212-a7f3@weeklybyte.example>
+List-Unsubscribe: <https://weeklybyte.example/unsubscribe>
+MIME-Version: 1.0
+Content-Type: text/html; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+<html>
+  <head>
+    <title>The Weekly Byte #212</title>
+    <style>body { background: #fafafa; }</style>
+  </head>
+  <body>
+    <img src="https://weeklybyte.example/track.gif?id=212" width="1" height="1">
+    <h1>The Weekly Byte #212</h1>
+    <h2>Event sourcing without the hype</h2>
+    <p>A practical look at when an append-only log pays off, and when a plain
+       table is the better choice. <a href="https://weeklybyte.example/a/1">Read more</a></p>
+    <h2>What's new in Go 1.27</h2>
+    <p>Iterator improvements, faster builds and a few new vet checks.
+       <a href="https://weeklybyte.example/a/2">Read more</a></p>
+    <h2>Benchmarking 1B-parameter models on a laptop</h2>
+    <p>We ran five small models through the same summarization task.
+       <a href="https://weeklybyte.example/a/3">Read more</a></p>
+    <p style="display:none">hidden preheader text</p>
+    <p><small>You get this because you subscribed. <a href="https://weeklybyte.example/unsubscribe">Unsubscribe</a></small></p>
+  </body>
+</html>

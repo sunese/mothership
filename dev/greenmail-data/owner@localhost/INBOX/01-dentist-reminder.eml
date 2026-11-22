@@ -1,0 +1,23 @@
+From: Smile Dental Clinic <appointments@smile-dental.example>
+To: owner@localhost
+Subject: Reminder: dental check-up on Thursday 19 November at 09:30
+Date: Mon, 16 Nov 2026 08:12:00 +0100
+Message-ID: <reminder-48213@smile-dental.example>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Hi,
+
+This is a friendly reminder of your dental check-up:
+
+  Date: Thursday 19 November 2026
+  Time: 09:30
+  Address: Nørregade 12, 1165 Copenhagen
+
+If you cannot make it, please call us at least 24 hours in advance
+so we can offer the time to another patient. Late cancellations are
+charged 250 DKK.
+
+Kind regards,
+Smile Dental Clinic

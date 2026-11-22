@@ -1,0 +1,24 @@
+<Project Sdk="Aspire.AppHost.Sdk/17.0.0">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AspireUseCliBundle>true</AspireUseCliBundle>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Aspire.Hosting.Docker" Version="17.0.0" />
+    <PackageReference Include="Aspire.Hosting.Go" Version="17.0.0" />
+    <PackageReference Include="Aspire.Hosting.Kafka" Version="17.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Mothership.BlobSweeper\Mothership.BlobSweeper.csproj" />
+    <ProjectReference Include="..\Mothership.Collector\Mothership.Collector.csproj" />
+    <ProjectReference Include="..\Mothership.Notifier\Mothership.Notifier.csproj" />
+    <ProjectReference Include="..\Mothership.Summarizer\Mothership.Summarizer.csproj" />
+  </ItemGroup>
+
+</Project>

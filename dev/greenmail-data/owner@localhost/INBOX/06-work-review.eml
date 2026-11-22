@@ -1,0 +1,25 @@
+From: Anders Lund <anders.lund@company.example>
+To: owner@localhost
+Cc: team-platform@company.example
+Subject: Re: Kafka retention proposal - can you review before Tuesday?
+Date: Mon, 16 Nov 2026 10:05:00 +0100
+Message-ID: <a91c33e0-review@company.example>
+In-Reply-To: <f02b77aa-proposal@company.example>
+References: <f02b77aa-proposal@company.example>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Hi,
+
+Thanks for the proposal. I've added a few comments in the doc,
+mostly about how we handle compaction for the state topics.
+
+Could you take a look and reply before Tuesday's architecture
+meeting? If we agree there, we can roll it out next sprint.
+
+Cheers,
+Anders
+
+> On 13 Nov 2026, owner wrote:
+> Attached is the draft for infinite retention on the event topics.

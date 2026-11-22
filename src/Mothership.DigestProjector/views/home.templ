@@ -1,0 +1,23 @@
+package views
+
+type Project struct {
+	Name        string
+	Description string
+	URL         string
+}
+
+templ Home() {
+	<!DOCTYPE html>
+	<html>
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<title>Hello</title>
+			<link rel="stylesheet" href={ Asset("static/css/app.css") }/>
+			<script src={ Asset("static/js/htmx.min.js") } defer></script>
+		</head>
+		<body>
+			<h1 class="text-3xl font-bold">Helloooooo</h1>
+		</body>
+	</html>
+}

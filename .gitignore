@@ -1,0 +1,113 @@
+
+# ---- .NET build output ----
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+artifacts/
+publish/
+*.nupkg
+*.snupkg
+.nuget/
+ 
+# ---- Tests and coverage ----
+TestResults/
+coverage/
+*.coverage
+*.coveragexml
+coverage.*.xml
+*.trx
+ 
+# ---- IDEs and editors ----
+.vs/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea/
+*.user
+*.suo
+*.userprefs
+*.DotSettings.user
+ 
+# ---- OS files ----
+.DS_Store
+Thumbs.db
+Desktop.ini
+ 
+# ---- Secrets and local config (never commit) ----
+# Real env files are ignored; the .example files are kept.
+.env
+.env.*
+!.env.example
+!*.env.example
+*.env
+!*.env.example
+secrets.json
+appsettings.*.local.json
+appsettings.Local.json
+*.pfx
+*.p12
+*.pem
+*.key
+*.crt
+*.cer
+ 
+# ---- Runtime data (local state, never commit) ----
+# Kafka log data, blob store, read models, rendered site, Bridge data.
+/data/
+/volumes/
+**/data/kafka/
+**/data/blobs/
+**/data/bridge/
+**/data/site/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.sqlite-shm
+*.sqlite-wal
+site-out/
+_site/
+ 
+# ---- Aspire local state ----
+.aspire/
+aspire-output/
+*.aspire.local.json
+ 
+# ---- Docker / compose overrides ----
+docker-compose.override.yaml
+docker-compose.override.yml
+compose.override.yaml
+compose.override.yml
+ 
+# ---- Go ----
+# Compiled binaries and build output
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+/bin/
+**/bin/go/
+# Test coverage and profiling
+*.prof
+*.pprof
+coverage.txt
+coverage.html
+# Workspace and vendor (commit go.mod, go.sum and go.work; ignore local overrides)
+go.work.sum
+/vendor/
+# Tooling caches
+.golangci-cache/
+.air.toml.local
+tmp/
+ 
+# ---- Misc ----
+*.log
+*.tmp
+*.swp
+.temp/
+ 

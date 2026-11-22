@@ -1,0 +1,18 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Mothership.AppHost/Mothership.AppHost.csproj" />
+    <Project Path="src/Mothership.BlobStore/Mothership.BlobStore.csproj" />
+    <Project Path="src/Mothership.BlobSweeper/Mothership.BlobSweeper.csproj" />
+    <Project Path="src/Mothership.Collector/Mothership.Collector.csproj" />
+    <Project Path="src/Mothership.Contracts/Mothership.Contracts.csproj" />
+    <Project Path="src/Mothership.Notifier/Mothership.Notifier.csproj" />
+    <Project Path="src/Mothership.ServiceDefaults/Mothership.ServiceDefaults.csproj" />
+    <Project Path="src/Mothership.Summarizer/Mothership.Summarizer.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Mothership.BlobStore.Tests/Mothership.BlobStore.Tests.csproj" />
+    <Project Path="tests/Mothership.BlobSweeper.Tests/Mothership.BlobSweeper.Tests.csproj" />
+    <Project Path="tests/Mothership.Collector.Tests/Mothership.Collector.Tests.csproj" />
+    <Project Path="tests/Mothership.IntegrationTests/Mothership.IntegrationTests.csproj" />
+  </Folder>
+</Solution>
