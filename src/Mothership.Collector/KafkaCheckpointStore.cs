@@ -32,12 +32,26 @@ public sealed class KafkaCheckpointStore(
             Key = Account,
             Value = JsonSerializer.Serialize(checkpoint, EventJson.Options),
         };
-        await producer.ProduceAsync(Topics.CollectorState, message, cancellationToken);
+        using var activity = CollectorTelemetry.StartSend(Topics.CollectorState, Account);
+        try
+        {
+            var result = await producer.ProduceAsync(Topics.CollectorState, message, cancellationToken);
+            CollectorTelemetry.SetDelivered(activity, result.TopicPartitionOffset);
+        }
+        catch (Exception e)
+        {
+            CollectorTelemetry.SetFailed(activity, e);
+            throw;
+        }
         logger.LogDebug("Saved checkpoint {UidValidity}/{LastUid}.", checkpoint.UidValidity, checkpoint.LastUid);
     }
 
     private CollectorCheckpoint? Load(CancellationToken cancellationToken)
     {
+        using var activity = CollectorTelemetry.ActivitySource.StartActivity("load checkpoint");
+        activity?.SetTag("messaging.system", "kafka");
+        activity?.SetTag("messaging.destination.name", Topics.CollectorState);
+
         var config = new ConsumerConfig
         {
             BootstrapServers = kafkaOptions.Value.BootstrapServers,

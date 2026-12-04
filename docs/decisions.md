@@ -7,6 +7,27 @@ Open decisions. Each one moves into a dated entry below once it is made.
 - **Blob store user and volume permissions.** Files are `0600` and directories `0700`, so the collector and summarizer must run as the same uid, and a pre-existing root directory such as a Docker volume keeps its own mode. Decide the uid for both apps in Compose and how the volume's root is created and permissioned.
 - **Accepting the sweep/write race.** If the sweeper deletes a blob while a writer is refreshing it, the writer can return an id whose blob is gone, and the summarizer records a failure. Currently accepted as rare. Confirm, or close it (for example, a grace period, or the writer re-checking that the blob exists after refreshing it).
 
+## 2026-11-22: OpenTelemetry per app, exported over OTLP only when configured
+
+**Decision.**
+- Each .NET app configures OpenTelemetry in its own `Program.cs`: logs through the logging provider, traces from its own `ActivitySource`, metrics from its own `Meter` plus runtime metrics. The OTLP exporter is added only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set; all other settings come from the standard `OTEL_*` environment variables (`OTEL_SERVICE_NAME`, `OTEL_EXPORTER_OTLP_PROTOCOL`, …). The AppHost injects these; in Compose they are set by hand.
+- The template `Mothership.ServiceDefaults` project is not used. It targets ASP.NET Core and would be a shared project between independent apps.
+- Source and meter names are the app's assembly name (`Mothership.Collector`, `Mothership.BlobSweeper`).
+- Collector spans: `load checkpoint`, `poll inbox` per poll, `collect mail` per mail (attribute `mothership.mail.id`), and a producer span `send {topic}` per Kafka record with the Kafka messaging attributes from the semantic conventions. Metric `mothership.collector.events.published`, tagged with `mothership.event.type`.
+- Blob sweeper: span `sweep blobs` per sweep; metrics `mothership.blob_sweeper.blobs.deleted` and `mothership.blob_sweeper.sweeps.failed`.
+- MailKit's IMAP metrics (meter `mailkit.net.imap`) are exported. Its attributes are server address, port, scheme, operation and error type. MailKit's spans are not exported, because their attributes are not documented.
+- Records on `mail.events` carry W3C trace context headers (`traceparent`, optionally `tracestate`) written by `DistributedContextPropagator.Current`, when a span is recorded. The headers are optional telemetry, not part of the event contract. Because the log is replayed, consumers should add the producer's context as a span link, not use it as the parent.
+- Not covered: Confluent.Kafka has no OpenTelemetry instrumentation. The Summarizer, Notifier and DigestProjector have no telemetry yet; the Go frontend needs the OpenTelemetry Go SDK and `.WithOtlpExporter()` on its AppHost resource.
+- Telemetry carries ids, event types, topics and counts. No subject, sender or body.
+
+**Verified.** In the AppHost on macOS: structured logs, the collector's spans and the sweeper's span appear in the dashboard with the attributes above, after a GreenMail restart re-collected 6 mails. **Not verified:** metrics in the dashboard (the Aspire CLI does not list metrics), Compose, an OTLP collector other than the Aspire dashboard.
+
+**Sources.**
+- OpenTelemetry .NET 1.21.0 (`OpenTelemetry.Extensions.Hosting`, `OpenTelemetry.Exporter.OpenTelemetryProtocol`, `OpenTelemetry.Instrumentation.Runtime`), `UseOtlpExporter`, `AddRuntimeInstrumentation`, checked with dotnet-inspect: https://opentelemetry.io/docs/languages/dotnet/exporters/
+- Kafka messaging semantic conventions: https://opentelemetry.io/docs/specs/semconv/messaging/kafka/
+- `System.Diagnostics.DistributedContextPropagator`, `Activity.AddException` (.NET 11), checked with dotnet-inspect.
+- MailKit 5.0.0 `Telemetry.ImapClient.Configure` and `MeterName`, checked with dotnet-inspect; attributes: https://github.com/jstedfast/MailKit/blob/master/Telemetry.md
+
 ## 2026-11-21: Mail id includes an account label; sender is an address only; skipped mails are events
 
 **Mail id.** `<accountId>-<uidValidity>-<uid>`, for example `proton-1795293074-42`. `Imap__AccountId` is a required label of 1 to 32 lowercase ASCII letters and digits, checked at startup. It is also the checkpoint key and is carried on every event as `accountId`.

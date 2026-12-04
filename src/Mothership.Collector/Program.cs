@@ -2,9 +2,13 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Mothership.BlobStore;
 using Mothership.Collector;
+using OpenTelemetry;
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Trace;
 
 var builder = Host.CreateApplicationBuilder(args);
 
@@ -32,6 +36,27 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHostedService<CollectorBackgroundService>();
 
 builder.Services.AddBlobWriter(builder.Configuration);
+
+builder.Services.AddSingleton<CollectorTelemetry>();
+// Logs, traces and metrics over OTLP, configured by the standard OTEL_* environment variables.
+// Nothing is exported unless OTEL_EXPORTER_OTLP_ENDPOINT is set.
+// https://opentelemetry.io/docs/languages/dotnet/exporters/#otlp
+builder.Logging.AddOpenTelemetry(logging =>
+{
+    logging.IncludeFormattedMessage = true;
+    logging.IncludeScopes = true;
+});
+MailKit.Telemetry.ImapClient.Configure();
+var openTelemetry = builder.Services.AddOpenTelemetry()
+    .WithTracing(tracing => tracing.AddSource(CollectorTelemetry.Name))
+    .WithMetrics(metrics => metrics
+        .AddMeter(CollectorTelemetry.Name)
+        .AddMeter(MailKit.Telemetry.ImapClient.MeterName)
+        .AddRuntimeInstrumentation());
+if (!string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]))
+{
+    openTelemetry.UseOtlpExporter();
+}
 
 var host = builder.Build();
 

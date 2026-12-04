@@ -1,3 +1,5 @@
+using System.Diagnostics.Metrics;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Mothership.BlobStore;
@@ -10,6 +12,8 @@ public class SweeperBackgroundServiceTests
 
     private readonly FakeSweeper _sweeper = new();
     private readonly ListLogger _logger = new();
+    private readonly IMeterFactory _meterFactory =
+        new ServiceCollection().AddMetrics().BuildServiceProvider().GetRequiredService<IMeterFactory>();
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -69,8 +73,32 @@ public class SweeperBackgroundServiceTests
         Assert.Equal(30, defaults.Days);
     }
 
+    [Fact]
+    public async Task Counts_deleted_blobs_and_failed_sweeps()
+    {
+        var recorded = new List<(string Instrument, long Value)>();
+        using var listener = new MeterListener();
+        listener.InstrumentPublished = (instrument, l) =>
+        {
+            if (instrument.Meter.Scope == _meterFactory)
+                l.EnableMeasurementEvents(instrument);
+        };
+        listener.SetMeasurementEventCallback<long>((instrument, value, _, _) => recorded.Add((instrument.Name, value)));
+        listener.Start();
+
+        _sweeper.Deleted = 7;
+        await Service().SweepOnceAsync(Ct);
+        _sweeper.Failure = new IOException("disk gone");
+        await Service().SweepOnceAsync(Ct);
+
+        Assert.Equal(
+            [("mothership.blob_sweeper.blobs.deleted", 7L), ("mothership.blob_sweeper.sweeps.failed", 1L)],
+            recorded);
+    }
+
     private SweeperBackgroundService Service(int days = 30) =>
-        new(_sweeper, Options.Create(new RetentionOptions { Days = days }), new FixedTimeProvider(Now), _logger);
+        new(_sweeper, Options.Create(new RetentionOptions { Days = days }), new FixedTimeProvider(Now),
+            new SweeperTelemetry(_meterFactory), _logger);
 
     private sealed class FakeSweeper : IBlobSweeper
     {
