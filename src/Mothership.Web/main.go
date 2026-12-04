@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"os"
 
-	"mothership/digestprojector/views"
+	"mothership/web/views"
 
 	"github.com/a-h/templ"
 )

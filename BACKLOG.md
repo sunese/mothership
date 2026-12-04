@@ -7,7 +7,7 @@ Ideas and decisions not yet scheduled. Move an item into a phase when it is pick
 Add a schema registry for the event contracts on `mail.events`.
 
 - [ ] Choose between **Apicurio Registry** and **Karapace**.
-  - Compare: license (must be FOSS), Kafka-native serdes and compatibility with a plain JSON wire format, support for JSON Schema (events are JSON, not Avro), compatibility rule enforcement (additive-only changes), operational footprint in Compose and in the Aspire dev environment, and support from the Go frontend (`DigestProjector`).
+  - Compare: license (must be FOSS), Kafka-native serdes and compatibility with a plain JSON wire format, support for JSON Schema (events are JSON, not Avro), compatibility rule enforcement (additive-only changes), operational footprint in Compose and in the Aspire dev environment, and support from the Go frontend (`Web`).
   - Verify each option against its current official docs before deciding (see "Before you write code" in `CLAUDE.md`).
   - Record the choice and the reasons in `docs/decisions.md`.
 - [ ] Add the chosen registry to the dev environment (AppHost) and to the hand-written Compose file, with no dependency of any app on Aspire.

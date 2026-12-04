@@ -17,7 +17,7 @@ Open decisions. Each one moves into a dated entry below once it is made.
 - Blob sweeper: span `sweep blobs` per sweep; metrics `mothership.blob_sweeper.blobs.deleted` and `mothership.blob_sweeper.sweeps.failed`.
 - MailKit's IMAP metrics (meter `mailkit.net.imap`) are exported. Its attributes are server address, port, scheme, operation and error type. MailKit's spans are not exported, because their attributes are not documented.
 - Records on `mail.events` carry W3C trace context headers (`traceparent`, optionally `tracestate`) written by `DistributedContextPropagator.Current`, when a span is recorded. The headers are optional telemetry, not part of the event contract. Because the log is replayed, consumers should add the producer's context as a span link, not use it as the parent.
-- Not covered: Confluent.Kafka has no OpenTelemetry instrumentation. The Summarizer, Notifier and DigestProjector have no telemetry yet; the Go frontend needs the OpenTelemetry Go SDK and `.WithOtlpExporter()` on its AppHost resource.
+- Not covered: Confluent.Kafka has no OpenTelemetry instrumentation. The Summarizer, Notifier and Web have no telemetry yet; the Go frontend needs the OpenTelemetry Go SDK and `.WithOtlpExporter()` on its AppHost resource.
 - Telemetry carries ids, event types, topics and counts. No subject, sender or body.
 
 **Verified.** In the AppHost on macOS: structured logs, the collector's spans and the sweeper's span appear in the dashboard with the attributes above, after a GreenMail restart re-collected 6 mails. **Not verified:** metrics in the dashboard (the Aspire CLI does not list metrics), Compose, an OTLP collector other than the Aspire dashboard.
@@ -187,7 +187,7 @@ Open decisions. Each one moves into a dated entry below once it is made.
 
 **Consumers.**
 - Each consumer app is a consumer group named after the app. Auto-commit of unprocessed offsets is off: an offset is committed only after its event is handled (at-least-once).
-- `DigestProjector` uses no consumer group. Its model is in memory, so it reads `mail.events` from the earliest offset on every start. Startup is the replay.
+- `Web` uses no consumer group. Its model is in memory, so it reads `mail.events` from the earliest offset on every start. Startup is the replay.
 - Rebuilding another app is an explicit offset reset: `kafka-consumer-groups.sh --reset-offsets --to-earliest --group <app> --topic mail.events --execute`, with the app stopped.
 
 **Clients (not added yet; verify versions when they are).**
@@ -248,7 +248,7 @@ Open decisions. Each one moves into a dated entry below once it is made.
 
 **Decision.**
 - Apps may use different languages. Each choice is recorded here.
-- `DigestProjector` is Go with templ and htmx. The owner wants to explore this stack. Alpine was dropped (see the next entry).
+- `Web` is Go with templ and htmx. The owner wants to explore this stack. Alpine was dropped (see the next entry).
 - C# projects target .NET 11. An LTS release is not required.
 
 **Consequences.**

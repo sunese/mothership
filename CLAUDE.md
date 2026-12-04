@@ -33,7 +33,7 @@ Mothership should feel like a capable personal assistant, yet be safe because of
 - Apps:
   - `MailCollector` (publisher): read-only IMAP via Proton Bridge, sanitizes, writes bodies to the blob store, appends events.
   - `Summarizer` (consumer and publisher): one tool-free LLM call per mail, appends `MailSummarized` or `SummarizationFailed`.
-  - `DigestProjector` (consumer, Go): builds the read model in memory and serves the overview page with templ and htmx. It is strictly read-only: GET endpoints only, and none of them changes anything.
+  - `Web` (consumer, Go): builds the read model in memory and serves the overview page with templ and htmx. It is strictly read-only: GET endpoints only, and none of them changes anything.
   - `BlobSweeper`: deletes blobs older than the retention period (30 days). The only app that may delete blobs. No Kafka access.
   - `Notifier` (optional, last phase, consumer): push notifications.
 - Log layout:
@@ -43,7 +43,7 @@ Mothership should feel like a capable personal assistant, yet be safe because of
   - Poison events go to `mail.events.dead-letter`.
   - Topics are created by an explicit init step, and apps never create topics. Compose and tests run with `auto.create.topics.enable=false`; dev must leave it on for Aspire's health check, so never rely on it. Topic names use dots and hyphens, never underscores.
   - Each consumer app is one consumer group, named after the app, and commits an offset only after the event is handled. Kafka has no bounded redelivery, so each consumer retries in-process a bounded number of times, then dead-letters the event and commits past it. A rebuild resets the group's offsets to earliest with the app stopped.
-  - `DigestProjector` uses no consumer group: it reads `mail.events` from the earliest offset on every start, so startup is the replay.
+  - `Web` uses no consumer group: it reads `mail.events` from the earliest offset on every start, so startup is the replay.
   - Producers enable idempotence. That only removes retries within one producer session, so consumers must be idempotent, keyed by mail id.
 - Raw email bodies never go into events. They go into the blob store (content-addressed, retention-limited). Events carry a hash and a reference.
 - LLM output is stored as events, so replay never calls the LLM. Re-summarizing is an explicit command that produces new events.
@@ -53,7 +53,7 @@ Mothership should feel like a capable personal assistant, yet be safe because of
 
 ```
 src/   Mothership.Contracts, Mothership.BlobStore, Mothership.BlobSweeper, Mothership.MailCollector,
-       Mothership.Summarizer, Mothership.DigestProjector, Mothership.Notifier,
+       Mothership.Summarizer, Mothership.Web, Mothership.Notifier,
        Mothership.AppHost (dev only)
 tests/ one test project per app, plus IntegrationTests and SmokeTests
 dev/   fixtures (.eml, including hostile ones) and seed tooling
@@ -67,7 +67,7 @@ docs/  architecture.md, decisions.md, runbook.md
 
 ## Hard rules
 
-- Polyglot is fine: pick the language that suits each app and record the choice in `docs/decisions.md`. C# projects target .NET 11 (an LTS release is not required). The frontend (`DigestProjector`) is Go with templ and htmx.
+- Polyglot is fine: pick the language that suits each app and record the choice in `docs/decisions.md`. C# projects target .NET 11 (an LTS release is not required). The frontend (`Web`) is Go with templ and htmx.
 - Aspire is for local development orchestration only. Deployment is a separate, hand-written Docker Compose file. Do not use Aspire's publish or deploy features.
 - No app references any Aspire hosting package, and every app must run, be configured and be deployed without the AppHost. The AppHost only injects configuration as environment variables, and anything it injects (connection strings, service-discovery entries, OTel endpoints) must be settable by hand in Compose.
 - Nothing may send, delete, move or flag mail. The collector uses `EXAMINE` and `BODY.PEEK` only and contains no SMTP code.
@@ -103,7 +103,7 @@ dotnet build
 dotnet test
 ```
 
-For the Go frontend, from `src/Mothership.DigestProjector`:
+For the Go frontend, from `src/Mothership.Web`:
 
 ```
 go tool templ generate

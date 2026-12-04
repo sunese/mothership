@@ -53,7 +53,7 @@ var summarizer = builder.AddProject<Projects.Mothership_Summarizer>("summarizer"
 // No Kafka, IMAP or LLM: it only needs the blob store directory.
 var blobSweeper = builder.AddProject<Projects.Mothership_BlobSweeper>("blob-sweeper");
 
-var digest = builder.AddExecutable("digest-templ", "go", "../Mothership.DigestProjector",
+var web = builder.AddExecutable("web-templ", "go", "../Mothership.Web",
         "tool", "templ", "generate", "--watch",
         "--proxy=http://localhost:8080",
         "--cmd=go run .", "--open-browser=false",
@@ -65,7 +65,7 @@ var digest = builder.AddExecutable("digest-templ", "go", "../Mothership.DigestPr
     .WithReference(kafka)
     .WaitForCompletion(kafkaInit);
 
-var digestCss = builder.AddExecutable("digest-css", "tailwindcss", "../Mothership.DigestProjector",
+var webCss = builder.AddExecutable("web-css", "tailwindcss", "../Mothership.Web",
     "-i", "assets/app.css", "-o", "static/css/app.css", "--watch=always");
 
 var notifier = builder.AddProject<Projects.Mothership_Notifier>("notifier")

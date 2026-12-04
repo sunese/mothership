@@ -1,4 +1,4 @@
-module mothership/digestprojector
+module mothership/web
 
 go 1.27.3
 
