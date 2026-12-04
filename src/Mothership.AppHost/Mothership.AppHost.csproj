@@ -1,4 +1,4 @@
-<Project Sdk="Aspire.AppHost.Sdk/17.0.0">
+<Project Sdk="Aspire.AppHost.Sdk/17.0.1">
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -9,9 +9,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Aspire.Hosting.Docker" Version="17.0.0" />
-    <PackageReference Include="Aspire.Hosting.Go" Version="17.0.0" />
-    <PackageReference Include="Aspire.Hosting.Kafka" Version="17.0.0" />
+    <PackageReference Include="Aspire.Hosting.Docker" Version="17.0.1" />
+    <PackageReference Include="Aspire.Hosting.Go" Version="17.0.1" />
+    <PackageReference Include="Aspire.Hosting.Kafka" Version="17.0.1" />
   </ItemGroup>
 
   <ItemGroup>
