@@ -2,6 +2,8 @@
 
 A personal, local, event-driven system. It reads a Proton Mail inbox read-only, summarizes each mail with a local LLM, and serves an HTML overview page. It is built as small independent apps (mostly C#, with a Go frontend) around an Apache Kafka event log, so any app's state can be rebuilt by replaying events.
 
+Mail data never leaves your local network. Mothership uses no cloud LLM and sends nothing to any service outside your local network, so it can process mail containing personal data, health data or customer inquiries. Cloud LLM providers are not supported, not even as an option.
+
 Mothership is an alternative to agent tools such as OpenClaw. LLMs are reached only through programmatic, type-safe interfaces: code calls the model with a defined input and validates a typed output. The model never drives the system.
 
 This is a learning project, and the code is written by hand. Prefer clear, idiomatic patterns over shortcuts, and simple designs over clever ones.
@@ -12,6 +14,7 @@ Phase 1 is mail only. Do not build calendar or other sources yet, but do not mak
 
 Mothership should feel like a capable personal assistant, yet be safe because of how it is built, not because of how well it behaves. When a choice is unclear, these decide it.
 
+- **Local network only.** No app sends mail data, or anything derived from it, outside the local network: not to an LLM, not as telemetry, not as a notification. An endpoint that is not on loopback or a private network address is rejected at startup.
 - **Simplicity first.** Choose the simplest design that does the job. Every part should be small enough for one person to write and fully understand. Complexity needs a stated reason in `docs/decisions.md`.
 - **Observe, summarize, inform.** The system gives the owner a clear picture. The owner decides and acts.
 - **Code holds authority. The model is a function.** The LLM turns one piece of text into a few validated fields. It has no tools, no memory and no way to trigger anything. Nothing it outputs is executed or followed.
@@ -37,7 +40,7 @@ Mothership should feel like a capable personal assistant, yet be safe because of
   - `Collector` (publisher): read-only IMAP via Proton Bridge, sanitizes the body, appends events.
   - `Summarizer` (consumer and publisher): one tool-free LLM call per mail, appends `MailSummarized` or `SummarizationFailed`.
   - `Web` (consumer, Go): builds the read model in memory and serves the overview page with templ and htmx. GET endpoints only.
-  - `Notifier` (optional, last phase, consumer): push notifications.
+  - `Notifier` (optional, last phase, consumer): notifications delivered within the local network only.
 - Topics (details in `docs/decisions.md`):
   - `mail.events`: every mail event type, one partition, permanent retention. Record key is the mail id, value is the JSON event, headers `event-type` and `event-id` (deterministic, for example `<mailId>.collected`).
   - `mail.collector-state`: compacted, the collector's checkpoint per account.
@@ -77,7 +80,9 @@ docs/   decisions.md
 
 ## Security rules
 
+- The summarizer is C# and calls Ollama only, at a configured endpoint on the local network (`Llm__Endpoint`, `Llm__Model`). It refuses an endpoint that does not resolve to a loopback or private network address. There is no cloud provider and no fallback to another endpoint.
 - The summarizer makes one LLM call per mail with no tools, no history and no retrieval, using schema-constrained JSON at temperature 0 and a capped `num_predict`. Validate the output in code. Retry at most twice, then append `SummarizationFailed`.
+- The OTLP exporter endpoint follows the same local-network rule.
 - The collector sanitizes bodies: HTML to text, drop script, style, head and hidden elements, replace URLs with `[link]`, strip Unicode Cf, Cc, Co and Cs, cap the size. The summarizer neutralizes `<` and `>` before wrapping the body in the prompt.
 - Everything rendered to HTML is escaped. Never use templ's raw-HTML escape hatches on email-derived data. No remote resources and no links derived from email content.
 - Email-derived data appears only as escaped text content, never inside `hx-*` or any other attribute a script evaluates.
@@ -121,7 +126,7 @@ Integration tests need Docker (Testcontainers). For the full dev environment, ru
 
 ## Dev environment
 
-The AppHost runs Kafka through Aspire's `AddKafka` without a data volume (every start begins with an empty log) and with Kafka UI (dev-only FOSS exception; its image must never appear in Compose), GreenMail seeded with fixtures, Ollama with a very small model, and the apps. A mode switch points the summarizer at an external Ollama endpoint, with a separate Kafka volume per mode.
+The AppHost runs Kafka through Aspire's `AddKafka` without a data volume (every start begins with an empty log) and with Kafka UI (dev-only FOSS exception; its image must never appear in Compose), GreenMail seeded with fixtures, Ollama with a very small model, and the apps. A mode switch points the summarizer at another Ollama endpoint on the local network (for example a desktop), with a separate Kafka volume per mode.
 
 ## Style
 

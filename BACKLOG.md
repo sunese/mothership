@@ -6,7 +6,11 @@ Ideas and decisions not yet scheduled. Move an item into a phase when it is pick
 
 ### Summarizer and summaries on the page
 
-- [ ] Build the summarizer: one tool-free LLM call per `MailCollected`, appending `MailSummarized` or `SummarizationFailed` to `mail.events` (see "Security rules" in `CLAUDE.md`).
+Decided: C#, Ollama only through `Llm__Endpoint` and `Llm__Model`, no cloud, no fallback, and the output fields (see the 2026-12-05 entries in `docs/decisions.md`).
+
+- [ ] Choose the models: a very small one for dev in the AppHost, and one for the desktop. Check that a 20,000-character body fits their context window.
+- [ ] Add Ollama to the AppHost with the dev model.
+- [ ] Build the summarizer: one tool-free LLM call per `MailCollected`, appending `MailSummarized` or `SummarizationFailed` to `mail.events` (see "Security rules" in `CLAUDE.md`). Reject an `Llm__Endpoint` outside the local network at startup, with tests.
 - [ ] Add sample events for both to `contracts/samples/`, with C# and Go tests.
 - [ ] Teach `Web` both events: show summary, category, urgency and an "action needed" marker on each row, "Not summarized yet" before a summary exists, and "Summary failed" after `SummarizationFailed`. The original text stays behind "Show original".
 - [ ] Run the `10-prompt-injection.eml` fixture through the real model and check that the output stays within the schema.
@@ -16,8 +20,13 @@ Ideas and decisions not yet scheduled. Move an item into a phase when it is pick
 - [ ] **Dev Kafka image has moved.** Aspire's `AddKafka` now runs `confluentinc/confluent-local:8.4.0`, but `docs/decisions.md` ("Dev-only exception to FOSS: Aspire's AddKafka") says `8.2.0` (Kafka 4.2) and requires Compose to follow Aspire's image. Compose and tests run `apache/kafka:4.2.2`. Check which Kafka version `8.4.0` contains, then either pin the dev image or bump Compose and tests, and update the decision.
 - [ ] **Date shifts on rows with attachments.** In `src/Mothership.Web/views/home.templ`, the row has three items with `justify-between`, so the date moves to the middle when the attachment label is shown. Group the date and the label in one container.
 - [ ] **No favicon.** The browser requests `/favicon.ico` and gets a 404. Add one under `static/` and link it.
+- [ ] **OTLP endpoint is not checked.** The collector exports telemetry to any `OTEL_EXPORTER_OTLP_ENDPOINT`. Reject one outside the local network at startup, as "Mail data never leaves the local network" in `docs/decisions.md` requires.
 
 ## Deferred
+
+### Fallback to a second local Ollama endpoint
+
+Possible feature: when the configured Ollama machine (for example the desktop) is unreachable, try a second endpoint (for example this computer) before appending `SummarizationFailed`. Both endpoints must be on the local network. Record which endpoint and model produced each summary. Decided against for now: see "The summarizer is C# and calls Ollama on a configured endpoint" in `docs/decisions.md`.
 
 ### Schema registry
 

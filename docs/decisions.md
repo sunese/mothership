@@ -2,6 +2,55 @@
 
 Newest first. Removed and superseded decisions are in git history.
 
+## 2026-12-05: Mail data never leaves the local network; no cloud LLM
+
+**Decision.**
+- No app sends mail data, or anything derived from it, outside the local network. This covers the LLM, telemetry and notifications.
+- Cloud LLM providers (Anthropic, OpenAI and others) are not supported, not even as an opt-in.
+- Every outbound endpoint an app is configured with (Ollama, OTLP, a future notification target) must resolve to a loopback or private network address. Anything else fails startup.
+
+**Why.** Mothership should be safe to use for mail containing personal data, health data or customer inquiries. A rule enforced by code at startup holds even when a setting is wrong; a promise to configure it carefully does not.
+
+**Scope.** Mail reaches Mothership through Proton Bridge, which syncs with Proton. That is the mail's source, not something Mothership sends. Nothing Mothership produces goes back out.
+
+**Consequences.**
+- The `Notifier` can only deliver within the local network. Phone push services that relay through a vendor's servers are ruled out unless the notification carries no mail data.
+- An OTLP collector must run on the local network.
+
+**Revisit if.** Never for cloud LLMs. A future need for an outside service is a new, separately reviewed decision.
+
+## 2026-12-05: The summarizer is C# and calls Ollama on a configured endpoint
+
+**Decision.**
+- The summarizer is C#, like the collector.
+- It talks to Ollama only. `Llm__Endpoint` and `Llm__Model` choose the machine and model: this computer, or another on the local network such as a desktop. There is no separate LLM router.
+- No fallback: if the endpoint is unreachable, the summarizer retries within its bounded retries, then appends `SummarizationFailed`.
+
+**Why C#.** The summarizer makes one HTTP call per mail, validates a small JSON answer, and reads and writes Kafka. It runs no model in-process, which is where Python's libraries would help. C# reuses the collector's patterns (Confluent.Kafka, typed options with `ValidateOnStart`, OpenTelemetry), keeps the model's output a compiler-checked type, and avoids a third language and toolchain.
+
+**Why no router.** A router service is another container with its own configuration, and translates every provider into one format. With one provider, choosing a machine is a config value.
+
+**Sources.**
+- Ollama structured outputs (`format` takes a JSON schema): https://docs.ollama.com/capabilities/structured-outputs
+
+## 2026-12-05: The summarizer's output fields
+
+**Decision.** The model returns exactly these fields. Anything else, or a missing field, is invalid output.
+
+| Field | Type | Rule |
+|---|---|---|
+| `summary` | string | Plain text, 1 to 300 characters after trimming, at most two sentences. No URLs (`://` or `www.`) and no markup (`<` or `>`). |
+| `category` | string | One of `personal`, `work`, `finance`, `health`, `shopping`, `travel`, `newsletter`, `notification`, `other`. |
+| `urgency` | string | `low` (informational), `normal` (handle in the coming days) or `high` (needs attention within about a day, or has a deadline within two days). |
+| `actionNeeded` | boolean | True if the owner is asked or expected to do something: reply, pay, book, confirm, attend. |
+
+- The schema is sent to Ollama as `format` with `additionalProperties: false`, and the same rules are checked again in code. Invalid output counts as a failed attempt.
+- Category meanings: `finance` is bills, receipts and banking; `shopping` is orders and deliveries; `notification` is automated service and account messages; `newsletter` is mail sent to a list.
+
+**Why.** Small fixed sets are easy to validate, filter and display, and a small model picks from them more reliably than it writes free text. A summary with a URL or markup is rejected rather than cleaned: the body's URLs are already `[link]`, so one in the output means the model invented it or was steered.
+
+**Revisit if.** Categories or urgency prove too coarse or confusing in use. A change bumps `promptVersion`.
+
 ## 2026-12-05: Dev Kafka has no data volume
 
 **Decision.** The AppHost's Kafka has no data volume. The container has the default session lifetime, so it is removed when the AppHost stops and every start begins with an empty log.
@@ -12,7 +61,7 @@ Newest first. Removed and superseded decisions are in git history.
 - Every AppHost start collects and summarizes all fixtures again.
 - Restarting only GreenMail during a run still collects the fixtures again under new ids. Restart the AppHost instead.
 
-**Revisit if.** The external-Ollama mode or a real mailbox is used in dev, where re-summarizing everything on each start is slow. That mode gets its own volume.
+**Revisit if.** The summarizer points at another Ollama machine or a real mailbox is used in dev, where re-summarizing everything on each start is slow. That mode gets its own volume.
 
 **Sources.**
 - Resource lifetimes (session is the default; the resource is disposed of when the AppHost stops): https://aspire.dev/app-host/resource-lifetimes/
