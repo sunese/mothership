@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "eventId": "proton-7-43.summarization-failed",
+  "mailId": "proton-7-43",
+  "accountId": "proton",
+  "occurredAt": "2026-11-21T10:01:00+00:00",
+  "recordedAt": "2026-11-21T10:01:01+00:00",
+  "correlationId": "proton-7-43",
+  "causationId": "proton-7-43.collected",
+  "reason": "ModelUnavailable",
+  "attempts": 3,
+  "model": "qwen3.5:9b",
+  "decisionModel": "pplx-decider-flash",
+  "promptVersion": 1
+}

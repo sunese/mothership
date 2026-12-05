@@ -35,6 +35,49 @@ public class SampleEventTests
     }
 
     [Fact]
+    public void MailSummarized_sample_round_trips_unchanged()
+    {
+        var json = Sample(MailSummarized.EventType, MailSummarized.CurrentSchemaVersion);
+
+        var @event = EventJson.Deserialize<MailSummarized>(json)!;
+
+        Assert.Equal(MailCategory.Finance, @event.Category);
+        Assert.Equal(MailUrgency.Normal, @event.Urgency);
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(json), JsonNode.Parse(EventJson.Serialize(@event))));
+    }
+
+    [Fact]
+    public void SummarizationFailed_sample_round_trips_unchanged()
+    {
+        var json = Sample(SummarizationFailed.EventType, SummarizationFailed.CurrentSchemaVersion);
+
+        var @event = EventJson.Deserialize<SummarizationFailed>(json)!;
+
+        Assert.Equal(SummarizationFailureReason.ModelUnavailable, @event.Reason);
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(json), JsonNode.Parse(EventJson.Serialize(@event))));
+    }
+
+    [Fact]
+    public void MailSummarized_sample_ignores_unknown_fields()
+    {
+        var json = Sample(MailSummarized.EventType, MailSummarized.CurrentSchemaVersion);
+
+        var @event = EventJson.Deserialize<MailSummarized>(WithUnknownField(json).ToJsonString())!;
+
+        Assert.Equal("proton-7-42", @event.MailId);
+    }
+
+    [Fact]
+    public void SummarizationFailed_sample_ignores_unknown_fields()
+    {
+        var json = Sample(SummarizationFailed.EventType, SummarizationFailed.CurrentSchemaVersion);
+
+        var @event = EventJson.Deserialize<SummarizationFailed>(WithUnknownField(json).ToJsonString())!;
+
+        Assert.Equal("proton-7-43", @event.MailId);
+    }
+
+    [Fact]
     public void MailCollected_sample_ignores_unknown_fields()
     {
         var json = Sample(MailCollected.EventType, MailCollected.CurrentSchemaVersion);

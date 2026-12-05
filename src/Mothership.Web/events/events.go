@@ -15,8 +15,10 @@ const (
 
 // Values of the event-type header.
 const (
-	MailCollectedType = "MailCollected"
-	MailSkippedType   = "MailSkipped"
+	MailCollectedType       = "MailCollected"
+	MailSkippedType         = "MailSkipped"
+	MailSummarizedType      = "MailSummarized"
+	SummarizationFailedType = "SummarizationFailed"
 )
 
 // MailCollected is appended when a mail was read from the inbox.
@@ -72,6 +74,57 @@ type MailSkipped struct {
 	Subject       *string    `json:"subject"`
 	From          *string    `json:"from"`
 	SentAt        *time.Time `json:"sentAt"`
+}
+
+// MailSummarized is appended when a collected mail was summarized and
+// classified by local models. Summary is untrusted text.
+type MailSummarized struct {
+	SchemaVersion  int                `json:"schemaVersion"`
+	EventID        string             `json:"eventId"`
+	MailID         string             `json:"mailId"`
+	AccountID      string             `json:"accountId"`
+	OccurredAt     time.Time          `json:"occurredAt"`
+	RecordedAt     time.Time          `json:"recordedAt"`
+	CorrelationID  string             `json:"correlationId"`
+	CausationID    string             `json:"causationId"`
+	Summary        string             `json:"summary"`
+	Category       string             `json:"category"`
+	Urgency        string             `json:"urgency"`
+	ActionNeeded   bool               `json:"actionNeeded"`
+	Phishing       bool               `json:"phishing"`
+	AIInstructions bool               `json:"aiInstructions"`
+	Scores         MailDecisionScores `json:"scores"`
+	Model          string             `json:"model"`
+	DecisionModel  string             `json:"decisionModel"`
+	PromptVersion  int                `json:"promptVersion"`
+}
+
+// MailDecisionScores are the decision model's probabilities behind the
+// typed fields of MailSummarized.
+type MailDecisionScores struct {
+	Category       float64 `json:"category"`
+	UrgencyScore   float64 `json:"urgencyScore"`
+	ActionNeeded   float64 `json:"actionNeeded"`
+	Phishing       float64 `json:"phishing"`
+	AIInstructions float64 `json:"aiInstructions"`
+}
+
+// SummarizationFailed is appended when a collected mail could not be
+// summarized within the bounded number of attempts.
+type SummarizationFailed struct {
+	SchemaVersion int       `json:"schemaVersion"`
+	EventID       string    `json:"eventId"`
+	MailID        string    `json:"mailId"`
+	AccountID     string    `json:"accountId"`
+	OccurredAt    time.Time `json:"occurredAt"`
+	RecordedAt    time.Time `json:"recordedAt"`
+	CorrelationID string    `json:"correlationId"`
+	CausationID   string    `json:"causationId"`
+	Reason        string    `json:"reason"`
+	Attempts      int       `json:"attempts"`
+	Model         string    `json:"model"`
+	DecisionModel string    `json:"decisionModel"`
+	PromptVersion int       `json:"promptVersion"`
 }
 
 // SkipReason says why a mail was not downloaded.

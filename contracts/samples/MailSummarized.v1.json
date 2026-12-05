@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "eventId": "proton-7-42.summarized",
+  "mailId": "proton-7-42",
+  "accountId": "proton",
+  "occurredAt": "2026-11-21T10:00:05+00:00",
+  "recordedAt": "2026-11-21T10:00:06+00:00",
+  "correlationId": "proton-7-42",
+  "causationId": "proton-7-42.collected",
+  "summary": "Billing sent the November invoice of 42.00 EUR as a PDF.",
+  "category": "finance",
+  "urgency": "normal",
+  "actionNeeded": true,
+  "phishing": false,
+  "aiInstructions": false,
+  "scores": {
+    "category": 0.98,
+    "urgencyScore": 1.13,
+    "actionNeeded": 0.82,
+    "phishing": 0.07,
+    "aiInstructions": 0.001
+  },
+  "model": "qwen3.5:9b",
+  "decisionModel": "pplx-decider-flash",
+  "promptVersion": 1
+}

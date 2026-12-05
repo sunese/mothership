@@ -92,6 +92,42 @@ func TestMailSkippedSampleHasSameFieldNames(t *testing.T) {
 	assertSameFieldNames(t, readSample(t, "MailSkipped.v1.json"), &MailSkipped{})
 }
 
+func TestMailSummarizedSampleHasSameFieldNames(t *testing.T) {
+	assertSameFieldNames(t, readSample(t, "MailSummarized.v1.json"), &MailSummarized{})
+}
+
+func TestSummarizationFailedSampleHasSameFieldNames(t *testing.T) {
+	assertSameFieldNames(t, readSample(t, "SummarizationFailed.v1.json"), &SummarizationFailed{})
+}
+
+func TestMailSummarizedSampleDecodes(t *testing.T) {
+	var e MailSummarized
+	if err := json.Unmarshal(withUnknownField(t, readSample(t, "MailSummarized.v1.json")), &e); err != nil {
+		t.Fatal(err)
+	}
+
+	if e.MailID != "proton-7-42" || e.CausationID != "proton-7-42.collected" {
+		t.Errorf("mailId = %q, causationId = %q", e.MailID, e.CausationID)
+	}
+	if e.Category != "finance" || e.Urgency != "normal" || !e.ActionNeeded || e.Phishing || e.AIInstructions {
+		t.Errorf("decision = %q, %q, %v, %v, %v", e.Category, e.Urgency, e.ActionNeeded, e.Phishing, e.AIInstructions)
+	}
+	if e.Scores.UrgencyScore != 1.13 || e.Model != "qwen3.5:9b" || e.DecisionModel != "pplx-decider-flash" {
+		t.Errorf("scores and models = %+v, %q, %q", e.Scores, e.Model, e.DecisionModel)
+	}
+}
+
+func TestSummarizationFailedSampleDecodes(t *testing.T) {
+	var e SummarizationFailed
+	if err := json.Unmarshal(withUnknownField(t, readSample(t, "SummarizationFailed.v1.json")), &e); err != nil {
+		t.Fatal(err)
+	}
+
+	if e.MailID != "proton-7-43" || e.Reason != "ModelUnavailable" || e.Attempts != 3 {
+		t.Errorf("mailId = %q, reason = %q, attempts = %d", e.MailID, e.Reason, e.Attempts)
+	}
+}
+
 func TestMailCollectedSampleDecodes(t *testing.T) {
 	var e MailCollected
 	if err := json.Unmarshal(withUnknownField(t, readSample(t, "MailCollected.v1.json")), &e); err != nil {
