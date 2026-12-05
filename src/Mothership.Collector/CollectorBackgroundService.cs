@@ -1,15 +1,12 @@
-using System.Text;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Mothership.BlobStore;
 using Mothership.Contracts;
 
 namespace Mothership.Collector;
 
 public class CollectorBackgroundService(
     IIMapService imapService,
-    IBlobWriter blobWriter,
     IEventPublisher eventPublisher,
     ICheckpointStore checkpointStore,
     TimeProvider timeProvider,
@@ -45,8 +42,7 @@ public class CollectorBackgroundService(
                 switch (mail)
                 {
                     case Email email:
-                        var blobId = await blobWriter.WriteAsync(Encoding.UTF8.GetBytes(email.Body), stoppingToken);
-                        var mailCollected = MailEventFactory.Collected(AccountId, email, blobId, occurredAt, timeProvider.GetUtcNow());
+                        var mailCollected = MailEventFactory.Collected(AccountId, email, occurredAt, timeProvider.GetUtcNow());
                         await eventPublisher.PublishAsync(mailCollected, stoppingToken);
                         mailEvent = mailCollected;
                         break;

@@ -1,7 +1,7 @@
 namespace Mothership.Contracts;
 
 /// <summary>
-/// A mail was read from the inbox and its sanitized body was stored in the blob store.
+/// A mail was read from the inbox.
 /// </summary>
 /// <param name="SchemaVersion">Version of this event's shape. Changes are additive only.</param>
 /// <param name="EventId">Deterministic id, <c>&lt;mailId&gt;.collected</c>.</param>
@@ -16,7 +16,7 @@ namespace Mothership.Contracts;
 /// <param name="Subject">Sanitized subject, or null if there is none.</param>
 /// <param name="From">Sanitized address of the first From mailbox, IDN-encoded, without display name. Null if there is none.</param>
 /// <param name="SentAt">Date header.</param>
-/// <param name="BodyBlobId">Blob store id of the sanitized body, <c>sha256:&lt;hex&gt;</c>.</param>
+/// <param name="Body">Sanitized plain-text body.</param>
 /// <param name="BodySanitizerVersion">Version of the sanitizer that produced the body.</param>
 /// <param name="Attachments">Attachment metadata.</param>
 public sealed record MailCollected(
@@ -33,7 +33,7 @@ public sealed record MailCollected(
     string? Subject,
     string? From,
     DateTimeOffset SentAt,
-    string BodyBlobId,
+    string Body,
     int BodySanitizerVersion,
     MailAttachments Attachments) : IMailEvent
 {

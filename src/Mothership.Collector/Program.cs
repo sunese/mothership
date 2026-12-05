@@ -4,7 +4,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Mothership.BlobStore;
 using Mothership.Collector;
 using OpenTelemetry;
 using OpenTelemetry.Metrics;
@@ -34,8 +33,6 @@ builder.Services.AddSingleton<IEventPublisher, EventPublisher>();
 builder.Services.AddSingleton<ICheckpointStore, KafkaCheckpointStore>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHostedService<CollectorBackgroundService>();
-
-builder.Services.AddBlobWriter(builder.Configuration);
 
 builder.Services.AddSingleton<CollectorTelemetry>();
 // Logs, traces and metrics over OTLP, configured by the standard OTEL_* environment variables.

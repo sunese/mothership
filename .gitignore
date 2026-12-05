@@ -53,11 +53,10 @@ appsettings.Local.json
 *.cer
  
 # ---- Runtime data (local state, never commit) ----
-# Kafka log data, blob store, read models, rendered site, Bridge data.
+# Kafka log data, read models, rendered site, Bridge data.
 /data/
 /volumes/
 **/data/kafka/
-**/data/blobs/
 **/data/bridge/
 **/data/site/
 *.db

@@ -2,8 +2,6 @@ var builder = DistributedApplication.CreateBuilder(args);
 
 builder.AddDockerComposeEnvironment("env");
 
-var blobStoreRootPath = builder.AddParameter("blobstore-root-path", "/tmp/mothership/blobstore");
-
 var kafka = builder.AddKafka("kafka")
     .WithDataVolume()
     .WithKafkaUI();
@@ -19,7 +17,6 @@ var kafkaInit = builder.AddContainer("kafka-init", "apache/kafka", "4.2.2")
 
 var collector = builder.AddProject<Projects.Mothership_Collector>("collector")
     .WithEnvironment("Imap__UseTls", "false")
-    .WithEnvironment("BlobStore__RootPath", blobStoreRootPath)
     .WithReference(kafka)
     .WaitForCompletion(kafkaInit);
 
@@ -49,9 +46,6 @@ else
 var summarizer = builder.AddProject<Projects.Mothership_Summarizer>("summarizer")
     .WithReference(kafka)
     .WaitForCompletion(kafkaInit);
-
-// No Kafka, IMAP or LLM: it only needs the blob store directory.
-var blobSweeper = builder.AddProject<Projects.Mothership_BlobSweeper>("blob-sweeper");
 
 var web = builder.AddExecutable("web-templ", "go", "../Mothership.Web",
         "tool", "templ", "generate", "--watch",

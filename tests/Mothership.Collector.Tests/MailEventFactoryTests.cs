@@ -1,5 +1,4 @@
 using System.Text.Json.Nodes;
-using Mothership.BlobStore;
 using Mothership.Contracts;
 
 namespace Mothership.Collector.Tests;
@@ -9,7 +8,6 @@ public class MailEventFactoryTests
     private const string AccountId = "proton";
     private static readonly DateTimeOffset OccurredAt = new(2026, 11, 21, 10, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset RecordedAt = OccurredAt.AddMilliseconds(5);
-    private static readonly BlobId BodyBlobId = BlobId.FromContent("body"u8);
 
     private static Email SampleEmail() => new(
         Uid: 42,
@@ -43,8 +41,8 @@ public class MailEventFactoryTests
     [Fact]
     public void Same_mail_gives_the_same_event_id()
     {
-        var first = MailEventFactory.Collected(AccountId, SampleEmail(), BodyBlobId, OccurredAt, RecordedAt);
-        var second = MailEventFactory.Collected(AccountId, SampleEmail(), BodyBlobId, OccurredAt.AddHours(1), RecordedAt.AddHours(1));
+        var first = MailEventFactory.Collected(AccountId, SampleEmail(), OccurredAt, RecordedAt);
+        var second = MailEventFactory.Collected(AccountId, SampleEmail(), OccurredAt.AddHours(1), RecordedAt.AddHours(1));
 
         Assert.Equal("proton-7-42.collected", first.EventId);
         Assert.Equal(first.EventId, second.EventId);
@@ -53,7 +51,7 @@ public class MailEventFactoryTests
     [Fact]
     public void Collected_copies_mail_fields_and_metadata()
     {
-        var @event = MailEventFactory.Collected(AccountId, SampleEmail(), BodyBlobId, OccurredAt, RecordedAt);
+        var @event = MailEventFactory.Collected(AccountId, SampleEmail(), OccurredAt, RecordedAt);
 
         Assert.Equal(MailCollected.CurrentSchemaVersion, @event.SchemaVersion);
         Assert.Equal("proton-7-42", @event.MailId);
@@ -64,7 +62,7 @@ public class MailEventFactoryTests
         Assert.Equal(RecordedAt, @event.RecordedAt);
         Assert.Equal("Invoice", @event.Subject);
         Assert.Equal("sender@example.com", @event.From);
-        Assert.Equal(BodyBlobId.ToString(), @event.BodyBlobId);
+        Assert.Equal("body", @event.Body);
         Assert.Equal(BodySanitizer.Version, @event.BodySanitizerVersion);
         Assert.Equal(2, @event.Attachments.Count);
         Assert.Equal(new MailAttachment("a.pdf", "application/pdf", 123), Assert.Single(@event.Attachments.Items));
@@ -89,10 +87,10 @@ public class MailEventFactoryTests
     [Fact]
     public void Serializes_with_camel_case_names()
     {
-        var json = JsonNode.Parse(EventJson.Serialize(MailEventFactory.Collected(AccountId, SampleEmail(), BodyBlobId, OccurredAt, RecordedAt)))!;
+        var json = JsonNode.Parse(EventJson.Serialize(MailEventFactory.Collected(AccountId, SampleEmail(), OccurredAt, RecordedAt)))!;
 
         Assert.Equal("proton-7-42", (string?)json["mailId"]);
-        Assert.Equal(BodyBlobId.ToString(), (string?)json["bodyBlobId"]);
+        Assert.Equal("body", (string?)json["body"]);
         Assert.Equal("a.pdf", (string?)json["attachments"]!["items"]![0]!["fileName"]);
     }
 
@@ -109,7 +107,7 @@ public class MailEventFactoryTests
     [Fact]
     public void Collected_round_trips_and_ignores_unknown_fields()
     {
-        var @event = MailEventFactory.Collected(AccountId, SampleEmail(), BodyBlobId, OccurredAt, RecordedAt);
+        var @event = MailEventFactory.Collected(AccountId, SampleEmail(), OccurredAt, RecordedAt);
         var json = JsonNode.Parse(EventJson.Serialize(@event))!.AsObject();
         json["addedInALaterVersion"] = "ignored";
 

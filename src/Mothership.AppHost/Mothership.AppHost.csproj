@@ -15,7 +15,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Mothership.BlobSweeper\Mothership.BlobSweeper.csproj" />
     <ProjectReference Include="..\Mothership.Collector\Mothership.Collector.csproj" />
     <ProjectReference Include="..\Mothership.Notifier\Mothership.Notifier.csproj" />
     <ProjectReference Include="..\Mothership.Summarizer\Mothership.Summarizer.csproj" />

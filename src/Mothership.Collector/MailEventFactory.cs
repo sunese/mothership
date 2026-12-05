@@ -1,4 +1,3 @@
-using Mothership.BlobStore;
 using Mothership.Contracts;
 
 namespace Mothership.Collector;
@@ -12,7 +11,7 @@ public static class MailEventFactory
     public static string MailId(string accountId, uint uidValidity, uint uid) => $"{accountId}-{uidValidity}-{uid}";
 
     public static MailCollected Collected(
-        string accountId, Email email, BlobId bodyBlobId, DateTimeOffset occurredAt, DateTimeOffset recordedAt)
+        string accountId, Email email, DateTimeOffset occurredAt, DateTimeOffset recordedAt)
     {
         var mailId = MailId(accountId, email.UidValidity, email.Uid);
         var eventId = $"{mailId}.collected";
@@ -31,7 +30,7 @@ public static class MailEventFactory
             Subject: email.Subject,
             From: email.From,
             SentAt: email.Date,
-            BodyBlobId: bodyBlobId.ToString(),
+            Body: email.Body,
             BodySanitizerVersion: BodySanitizer.Version,
             Attachments: new MailAttachments(
                 email.Attachments.Count,

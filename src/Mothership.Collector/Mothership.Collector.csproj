@@ -9,8 +9,6 @@
 
   <ItemGroup>
     <ProjectReference
-      Include="..\Mothership.BlobStore\Mothership.BlobStore.csproj" />
-    <ProjectReference
       Include="..\Mothership.Contracts\Mothership.Contracts.csproj" />
   </ItemGroup>
 
