@@ -76,12 +76,13 @@ docs/   decisions.md
 - No secrets in the repo, in events, in logs, or as baked-in defaults. Never log email bodies or credentials.
 - Events: past-tense names, small, versioned, additive-only changes, with occurred-at, recorded-at, correlation id and causation id. Consumers ignore unknown event types and fields and tolerate duplicates.
 - Projections are pure and deterministic. Time comes from event metadata, never from `now()`. Time-dependent values are computed at render time through a clock abstraction.
-- The LLM supplies only `summary`, `category`, `urgency` and `actionNeeded`. Sender, subject and dates always come from code.
+- A typed decision model supplies `category`, `urgency`, `actionNeeded`, `phishing` and `aiInstructions`, choosing only from options in the request; code applies the thresholds. The LLM supplies only `summary`. Sender, subject and dates always come from code.
 
 ## Security rules
 
 - The summarizer is C# and calls Ollama only, at a configured endpoint on the local network (`Llm__Endpoint`, `Llm__Model`). It refuses an endpoint that does not resolve to a loopback or private network address. There is no cloud provider and no fallback to another endpoint.
-- The summarizer makes one LLM call per mail with no tools, no history and no retrieval, using schema-constrained JSON at temperature 0 and a capped `num_predict`. Validate the output in code. Retry at most twice, then append `SummarizationFailed`.
+- The summarizer makes one decision-model call (`/v1/systemone`) and one LLM call per mail, with no tools, no history and no retrieval. The LLM call uses schema-constrained JSON at temperature 0, `think: false` and a capped `num_predict`. Validate both outputs in code. Retry at most twice, then append `SummarizationFailed`.
+- A mail the decision model flags as phishing or as containing instructions for an AI shows a warning, and its summary is hidden behind the original text.
 - The OTLP exporter endpoint follows the same local-network rule.
 - The collector sanitizes bodies: HTML to text, drop script, style, head and hidden elements, replace URLs with `[link]`, strip Unicode Cf, Cc, Co and Cs, cap the size. The summarizer neutralizes `<` and `>` before wrapping the body in the prompt.
 - Everything rendered to HTML is escaped. Never use templ's raw-HTML escape hatches on email-derived data. No remote resources and no links derived from email content.
@@ -126,14 +127,14 @@ Integration tests need Docker (Testcontainers). For the full dev environment, ru
 
 ## Dev environment
 
-The AppHost runs Kafka through Aspire's `AddKafka` without a data volume (every start begins with an empty log) and with Kafka UI (dev-only FOSS exception; its image must never appear in Compose), GreenMail seeded with fixtures, Ollama with a very small model, and the apps. A mode switch points the summarizer at another Ollama endpoint on the local network (for example a desktop), with a separate Kafka volume per mode.
+The AppHost runs Kafka through Aspire's `AddKafka` without a data volume (every start begins with an empty log) and with Kafka UI (dev-only FOSS exception; its image must never appear in Compose), GreenMail seeded with fixtures, and the apps. Ollama is not started by the AppHost: it runs natively on the developer's machine (Docker on macOS has no GPU access), and the AppHost points the summarizer at `http://localhost:11434` with `qwen3.5:2b` and the decision model `pplx-decider-flash` (Ollama 0.40 or later). Pointing it at another Ollama machine on the local network is a change to `Llm__Endpoint`.
 
 ## Style
 
 - C#: nullable enabled and warnings as errors.
 - Go: `gofmt` formatted and `go vet` clean.
 - Small files, small apps, explicit names. No clever abstractions without a stated reason in `docs/decisions.md`.
-- Keep the LLM prompt in one versioned file, and record `model` and `promptVersion` in every `MailSummarized` event.
+- Keep the LLM prompt and the decision questions in versioned files, and record `model`, `decisionModel` and `promptVersion` in every `MailSummarized` event.
 - Comments and documentation are neutral, concise and precise. Leave out intentions or design context that does not help the reader. Avoid, for example: "/// What the collector reports about one attachment. Extracted by code, never by the LLM." The second sentence is irrelevant there.
 
 ## Git

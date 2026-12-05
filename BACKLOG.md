@@ -8,11 +8,12 @@ Ideas and decisions not yet scheduled. Move an item into a phase when it is pick
 
 Decided: C#, Ollama only through `Llm__Endpoint` and `Llm__Model`, no cloud, no fallback, and the output fields (see the 2026-12-05 entries in `docs/decisions.md`).
 
-- [ ] Choose the models: a very small one for dev in the AppHost, and one for the desktop. Check that a 20,000-character body fits their context window.
-- [ ] Add Ollama to the AppHost with the dev model.
+- [x] Dev model and Ollama: native Ollama on the Mac with `qwen3.5:2b`, wired into the AppHost (see "Dev uses native Ollama on the Mac with qwen3.5:2b").
+- [x] Injected content: a decision model (`pplx-decider-flash`) supplies the typed fields and flags phishing and AI instructions; flagged mail shows a warning and hides its summary (see "A decision model supplies the typed fields").
+- [ ] Wire `Decision__Model=pplx-decider-flash` into the AppHost when the summarizer reads it.
 - [ ] Build the summarizer: one tool-free LLM call per `MailCollected`, appending `MailSummarized` or `SummarizationFailed` to `mail.events` (see "Security rules" in `CLAUDE.md`). Reject an `Llm__Endpoint` outside the local network at startup, with tests.
 - [ ] Add sample events for both to `contracts/samples/`, with C# and Go tests.
-- [ ] Teach `Web` both events: show summary, category, urgency and an "action needed" marker on each row, "Not summarized yet" before a summary exists, and "Summary failed" after `SummarizationFailed`. The original text stays behind "Show original".
+- [ ] Teach `Web` both events: show summary, category, urgency and an "action needed" marker on each row, a warning (with the summary hidden) for mail flagged as phishing or containing AI instructions, "Not summarized yet" before a summary exists, and "Summary failed" after `SummarizationFailed`. The original text stays behind "Show original".
 - [ ] Run the `10-prompt-injection.eml` fixture through the real model and check that the output stays within the schema.
 
 ## Small fixes
@@ -23,6 +24,10 @@ Decided: C#, Ollama only through `Llm__Endpoint` and `Llm__Model`, no cloud, no 
 - [ ] **OTLP endpoint is not checked.** The collector exports telemetry to any `OTEL_EXPORTER_OTLP_ENDPOINT`. Reject one outside the local network at startup, as "Mail data never leaves the local network" in `docs/decisions.md` requires.
 
 ## Deferred
+
+### Closet desktop as the Ollama machine
+
+Ryzen 7 2700X, 16 GB, GTX 1070 Ti (8 GB). Ollama supports the card with NVIDIA driver 570 or newer. Candidate model `qwen3.5:9b` (6.6 to 7.6 GB, may not fit with long mails), fallback `qwen3.5:4b`. Needs Ollama listening on the local network and `Llm__Endpoint` pointed at it.
 
 ### Fallback to a second local Ollama endpoint
 

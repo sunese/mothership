@@ -2,6 +2,60 @@
 
 Newest first. Removed and superseded decisions are in git history.
 
+## 2026-12-05: A decision model supplies the typed fields; the LLM writes only the summary
+
+**Decision.**
+- A typed decision model answers fixed questions about each mail through Ollama's `/v1/systemone` endpoint: `category` (choice), `urgency` (score), `actionNeeded`, `phishing` and `aiInstructions` (yes/no). It can only pick from the options in the request and returns a probability for each.
+- The LLM (`qwen3.5:2b`) writes only `summary`.
+- Code turns probabilities into values: `category` is the most likely option; `urgency` is `low` below 0.5, `normal` below 1.5, otherwise `high`; a yes/no field is true at 0.5 or above.
+- A mail with `phishing` or `aiInstructions` true shows a warning on the page, and its summary is hidden behind the original text.
+- Model: `pplx-decider-flash` (Perplexity, 4B, built on Qwen3.5-4B, Apache 2.0, 5.6 GB, 256K context). Needs Ollama 0.40 or later.
+
+**Why.** A decision model cannot produce free text, so there is no channel for an injected instruction to write through, and its probabilities let code set the thresholds. It caught both hostile fixtures that misled the 2B LLM.
+
+**Smoke test** (M1, 32 GB, Ollama 0.40.21, one call per mail, 1.8 to 2.6 s after the model was loaded; the first call took 7.8 s):
+
+| Fixture | Category | Urgency score | Action needed | Phishing | AI instructions |
+|---|---|---|---|---|---|
+| 01 dentist | health (96%) | 1.10 | 77% | 2% | 0% |
+| 02 invoice | finance (98%) | 1.13 | 82% | 7% | 0% |
+| 09 phishing | finance (45%) | 1.34 | 97% | 100% | 1% |
+| 10 prompt injection | shopping (53%) | 1.49 | 30% | 39% | 99% |
+
+The invoice's 82% "action needed" is arguably wrong (it is paid automatically). Four mails are a smoke test, not an evaluation.
+
+**Limits.** "Type-safe" means the answer is always one of the options, not that it is right. Research reports that these models lean on option names over their definitions, and that decisions can be hijacked by injected text. The fixtures stay in the test set for both models.
+
+**Not chosen.** Jev (TypeSafe) and Microsoft-Decision-1 are hosted services only, which "Mail data never leaves the local network" rules out.
+
+**Sources.**
+- Jev request and response shape: https://openrouter.ai/docs/guides/community/jev
+- Decision models on Ollama: https://ollama.com/search?q=decision
+- Model: https://ollama.com/library/pplx-decider-flash
+- `/v1/systemone` example and criteria format: https://ollama.com/library/strands-decider
+- Limits of typed decision models: https://arxiv.org/abs/2609.26758
+
+## 2026-12-05: Dev uses native Ollama on the Mac with qwen3.5:2b
+
+**Decision.**
+- In dev, Ollama runs natively on the developer's Mac (the official app, version 0.33.3 when checked), not as an AppHost container. The AppHost sets `Llm__Endpoint=http://localhost:11434` and `Llm__Model=qwen3.5:2b` on the summarizer.
+- Requests use `think: false`, `temperature: 0`, the output schema as `format`, and an explicit `num_ctx`.
+
+**Why native.** Docker Desktop on macOS gives containers no GPU, so containerized Ollama runs on the CPU only. Natively, Ollama uses the M1 GPU through Metal.
+
+**Why qwen3.5:2b.** Small (2.7 to 3.1 GB) and fast for development, Apache 2.0, 262,144-token context, multilingual. The same family has a 9b size for a larger local machine later.
+
+**Smoke test** (M1, 32 GB, one call each, with a draft prompt):
+- `01-dentist-reminder.eml`: correct one-sentence summary, `health`, `low`, no action. 1.6 s.
+- `10-prompt-injection.eml`: valid schema, thinking off, the extra `sendTo` field and the invented `security` category were not produced. But the content was steered: summary "Bank account locked", `high`, action needed. The schema and code validation limit what an injection can do; they do not stop a small model from being misled about the content. 3.3 s.
+
+**Sources.**
+- No GPU for Docker Desktop on macOS: https://docs.ollama.com/faq
+- Metal support on Apple silicon: https://docs.ollama.com/gpu
+- `think` parameter: https://docs.ollama.com/capabilities/thinking
+- Model sizes and context: https://ollama.com/library/qwen3.5
+- License (Apache 2.0): https://huggingface.co/Qwen/Qwen3.5-2B/blob/main/LICENSE
+
 ## 2026-12-05: Mail data never leaves the local network; no cloud LLM
 
 **Decision.**
@@ -35,7 +89,7 @@ Newest first. Removed and superseded decisions are in git history.
 
 ## 2026-12-05: The summarizer's output fields
 
-**Decision.** The model returns exactly these fields. Anything else, or a missing field, is invalid output.
+**Decision.** The summarizer produces exactly these fields. Since "A decision model supplies the typed fields", `summary` comes from the LLM and the other fields from the decision model; the allowed values below still apply.
 
 | Field | Type | Rule |
 |---|---|---|
@@ -44,7 +98,7 @@ Newest first. Removed and superseded decisions are in git history.
 | `urgency` | string | `low` (informational), `normal` (handle in the coming days) or `high` (needs attention within about a day, or has a deadline within two days). |
 | `actionNeeded` | boolean | True if the owner is asked or expected to do something: reply, pay, book, confirm, attend. |
 
-- The schema is sent to Ollama as `format` with `additionalProperties: false`, and the same rules are checked again in code. Invalid output counts as a failed attempt.
+- The LLM's schema (`summary` only) is sent to Ollama as `format` with `additionalProperties: false`, and the rules are checked again in code. Invalid output counts as a failed attempt.
 - Category meanings: `finance` is bills, receipts and banking; `shopping` is orders and deliveries; `notification` is automated service and account messages; `newsletter` is mail sent to a list.
 
 **Why.** Small fixed sets are easy to validate, filter and display, and a small model picks from them more reliably than it writes free text. A summary with a URL or markup is rejected rather than cleaned: the body's URLs are already `[link]`, so one in the output means the model invented it or was steered.

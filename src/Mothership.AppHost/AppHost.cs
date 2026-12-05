@@ -44,8 +44,11 @@ else
         .WithEnvironment("Imap__Port", imapPort);
 }
 
+// Ollama runs natively on the host, not in a container: Docker on macOS has no GPU access.
 var summarizer = builder.AddProject<Projects.Mothership_Summarizer>("summarizer")
     .WithReference(kafka)
+    .WithEnvironment("Llm__Endpoint", "http://localhost:11434")
+    .WithEnvironment("Llm__Model", "qwen3.5:2b")
     .WaitForCompletion(kafkaInit);
 
 var web = builder.AddExecutable("web-templ", "go", "../Mothership.Web",
