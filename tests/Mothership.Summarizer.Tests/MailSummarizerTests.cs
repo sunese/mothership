@@ -72,6 +72,7 @@ public class MailSummarizerTests
             RetryDelaySeconds = 0,
         }),
         new FixedTimeProvider(TestMail.Now),
+        TestTelemetry.Create(),
         NullLogger<MailSummarizer>.Instance);
 
     [Fact]
@@ -160,6 +161,7 @@ public class MailEventHandlerTests
         new MailSummarizer(models,
             Options.Create(new LlmOptions { Model = "m", DecisionModel = "d", RetryDelaySeconds = 0 }),
             new FixedTimeProvider(TestMail.Now),
+            TestTelemetry.Create(),
             NullLogger<MailSummarizer>.Instance),
         publisher);
 

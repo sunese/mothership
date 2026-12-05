@@ -73,7 +73,7 @@ docs/   decisions.md
 - Aspire is for local development only. Deployment is a hand-written Docker Compose file. Do not use Aspire's publish or deploy features.
 - No app references an Aspire package. Every app runs and is configured without the AppHost; anything the AppHost injects must be settable by hand in Compose.
 - Nothing may send, delete, move or flag mail. The collector uses `EXAMINE` and `BODY.PEEK` only and contains no SMTP code.
-- No secrets in the repo, in events, in logs, or as baked-in defaults. Never log email bodies or credentials.
+- No secrets in the repo, in events, in logs, or as baked-in defaults. Never log email bodies or credentials. One exception: `Telemetry__CaptureModelContent` puts prompts, mail text and model answers on the summarizer's model spans; it is refused outside Development and set only by the AppHost, for fixture mail.
 - Events: past-tense names, small, versioned, additive-only changes, with occurred-at, recorded-at, correlation id and causation id. Consumers ignore unknown event types and fields and tolerate duplicates.
 - Projections are pure and deterministic. Time comes from event metadata, never from `now()`. Time-dependent values are computed at render time through a clock abstraction.
 - A typed decision model supplies `category`, `urgency`, `actionNeeded`, `phishing` and `aiInstructions`, choosing only from options in the request; code applies the thresholds. The LLM supplies only `summary`. Sender, subject and dates always come from code.

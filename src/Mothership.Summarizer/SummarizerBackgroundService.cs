@@ -47,6 +47,9 @@ public sealed class SummarizerBackgroundService(
     private async Task HandleWithRetriesAsync(ConsumeResult<string, string> record, CancellationToken stoppingToken)
     {
         var eventType = Header(record, EventHeaders.EventType);
+        // Only records the summarizer acts on get a span; skipped event types would only add noise.
+        using var activity = eventType == MailCollected.EventType ? SummarizerTelemetry.StartProcess(record) : null;
+        activity?.SetTag("mothership.event.type", eventType);
         for (var attempt = 1; ; attempt++)
         {
             try
@@ -60,6 +63,7 @@ public sealed class SummarizerBackgroundService(
                     record.TopicPartitionOffset, attempt, e.GetType().Name);
                 if (attempt == MaxHandlingAttempts)
                 {
+                    SummarizerTelemetry.SetFailed(activity, e);
                     await publisher.DeadLetterAsync(record, e, stoppingToken);
                     return;
                 }

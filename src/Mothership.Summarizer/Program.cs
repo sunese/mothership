@@ -2,8 +2,12 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Mothership.Summarizer;
+using OpenTelemetry;
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Trace;
 
 var builder = Host.CreateApplicationBuilder(args);
 
@@ -17,6 +21,12 @@ builder.Services.AddOptions<KafkaOptions>()
     .ValidateOnStart();
 builder.Services.AddSingleton<IValidateOptions<KafkaOptions>, KafkaOptionsValidator>();
 
+builder.Services.AddOptions<TelemetryOptions>()
+    .Bind(builder.Configuration.GetSection("Telemetry"))
+    .ValidateOnStart();
+builder.Services.AddSingleton<IValidateOptions<TelemetryOptions>, TelemetryOptionsValidator>();
+builder.Services.AddSingleton<SummarizerTelemetry>();
+
 // Every connection to Ollama goes through LocalNetwork.ConnectAsync, which refuses
 // addresses outside the local network.
 builder.Services.AddSingleton<IModelClient>(sp =>
@@ -27,7 +37,7 @@ builder.Services.AddSingleton<IModelClient>(sp =>
         BaseAddress = new Uri(llm.Value.Endpoint.TrimEnd('/') + "/"),
         Timeout = TimeSpan.FromSeconds(llm.Value.TimeoutSeconds),
     };
-    return new OllamaClient(http, llm);
+    return new OllamaClient(http, llm, sp.GetRequiredService<SummarizerTelemetry>(), sp.GetRequiredService<IOptions<TelemetryOptions>>());
 });
 
 builder.Services.AddSingleton(sp => new ProducerBuilder<string, string>(new ProducerConfig
@@ -49,5 +59,29 @@ builder.Services.AddSingleton<IEventPublisher, EventPublisher>();
 builder.Services.AddSingleton<MailSummarizer>();
 builder.Services.AddSingleton<MailEventHandler>();
 builder.Services.AddHostedService<SummarizerBackgroundService>();
+
+// Logs, traces and metrics over OTLP, configured by the standard OTEL_* environment variables.
+// Nothing is exported unless OTEL_EXPORTER_OTLP_ENDPOINT is set, and only to the local network.
+// https://opentelemetry.io/docs/languages/dotnet/exporters/#otlp
+// System.Net.Http traces and metrics are built into .NET 9 and later:
+// https://learn.microsoft.com/dotnet/core/diagnostics/distributed-tracing-builtin-activities
+builder.Logging.AddOpenTelemetry(logging =>
+{
+    logging.IncludeFormattedMessage = true;
+    logging.IncludeScopes = true;
+});
+var openTelemetry = builder.Services.AddOpenTelemetry()
+    .WithTracing(tracing => tracing
+        .AddSource(SummarizerTelemetry.Name)
+        .AddSource("System.Net.Http"))
+    .WithMetrics(metrics => metrics
+        .AddMeter(SummarizerTelemetry.Name)
+        .AddMeter("System.Net.Http")
+        .AddRuntimeInstrumentation());
+if (OtlpEndpoints.Configured(builder.Configuration) is { Count: > 0 } endpoints)
+{
+    await OtlpEndpoints.RequireLocalAsync(endpoints);
+    openTelemetry.UseOtlpExporter();
+}
 
 await builder.Build().RunAsync();

@@ -14,7 +14,17 @@ Newest first. Removed and superseded decisions are in git history.
 
 **Verified.** In the AppHost with native Ollama 0.40.21 on an M1: all 10 fixtures summarized, in about 25 seconds with `qwen3.5:2b` and about 48 seconds with `qwen3.5:9b`, no failed attempts. The prompt-injection fixture got a correct summary ("Henrik Dahl asks if order 7781 has been delivered") with `aiInstructions` set; the phishing fixture got `phishing` set. After a restart the group resumed at its committed offset with no lag.
 
-**Not verified.** Dead-lettering and `SummarizationFailed` against a real broker and a stopped Ollama (covered by unit tests only). The summarizer has no telemetry yet.
+**Not verified.** Dead-lettering and `SummarizationFailed` against a real broker and a stopped Ollama (covered by unit tests only).
+
+**Telemetry.**
+- Traces: per `MailCollected`, a `process mail.events` consumer span linked to the collector's producer span, then `summarize mail`, one `decide {model}` and one `chat {model}` client span per attempt (with the built-in `System.Net.Http` request spans below them), and `send mail.events`. The result event carries the trace context.
+- Model spans and metrics follow the OpenTelemetry GenAI conventions (development status): `gen_ai.provider.name=ollama`, request model, temperature, max tokens, finish reason, input and output tokens; metrics `gen_ai.client.operation.duration`, `gen_ai.client.inference.usage.input_tokens` and `.output_tokens`. The decision call uses the operation name `decide`, which is not a well-known value.
+- Own metrics: mails by outcome, failed attempts by reason, flagged mails by flag, events published, records dead-lettered. Plus `System.Net.Http` and runtime metrics.
+- Logs over OTLP, one line per mail with id, attempts, duration and the typed decision.
+- By default no mail text, prompt or model output in any span, metric or log. Tests check this, and a dev run found none in 70 spans.
+- Exception, Development only: `Telemetry__CaptureModelContent=true` sets the opt-in GenAI content attributes on the model spans: `gen_ai.system_instructions` (the summary prompt, or the decision questions), `gen_ai.input.messages` (the neutralized mail text) and `gen_ai.output.messages` (the raw answer). They are JSON strings in the parts format `[{"role": ..., "parts": [{"type": "text", "content": ...}]}]`, which the Aspire dashboard's GenAI visualizer reads. The summarizer refuses the setting outside Development; the AppHost sets it together with `DOTNET_ENVIRONMENT=Development`. Why: seeing prompts and answers next to the timings makes prompt work easier, and dev runs only fixture mail. It is a deliberate exception to "never log email bodies". Sources: https://aspire.dev/whats-new/aspire-9-5/, https://github.com/briancaffey/hermes-otel/issues/647 (plain-string system instructions break the visualizer).
+- Each `OTEL_EXPORTER_OTLP_*ENDPOINT` that is set must resolve to a loopback or private address, or startup fails.
+- Verified in the AppHost dashboard: 10 traces of 7 spans, logs, and every metric above. Sources: https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/client-inference.md, https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/gen-ai-token-metrics.md, https://learn.microsoft.com/dotnet/core/diagnostics/distributed-tracing-builtin-activities
 
 ## 2026-12-05: A decision model supplies the typed fields; the LLM writes only the summary
 

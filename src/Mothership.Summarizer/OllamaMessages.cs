@@ -31,7 +31,9 @@ public sealed record ChatOptions(
 
 public sealed record ChatResponse(
     ChatMessage? Message,
-    [property: JsonPropertyName("done_reason")] string? DoneReason);
+    [property: JsonPropertyName("done_reason")] string? DoneReason,
+    [property: JsonPropertyName("prompt_eval_count")] long? InputTokens = null,
+    [property: JsonPropertyName("eval_count")] long? OutputTokens = null);
 
 public sealed record DecisionRequest(
     string Model,
@@ -43,7 +45,11 @@ public sealed record DecisionRequest(
 /// <param name="Criteria">An object of option names to descriptions for <c>choice</c> and <c>noul</c>; a list of ascending levels for <c>score</c>.</param>
 public sealed record DecisionQuestion(string Type, string Instructions, JsonElement Criteria);
 
-public sealed record DecisionResponse(IReadOnlyDictionary<string, DecisionAnswer>? Answers);
+public sealed record DecisionResponse(IReadOnlyDictionary<string, DecisionAnswer>? Answers, DecisionUsage? Usage = null);
+
+public sealed record DecisionUsage(
+    [property: JsonPropertyName("input_tokens")] long? InputTokens,
+    [property: JsonPropertyName("output_tokens")] long? OutputTokens);
 
 /// <summary>One answer. Which fields are set depends on <see cref="Type"/>.</summary>
 /// <param name="Choice">The chosen option, for <c>choice</c>.</param>

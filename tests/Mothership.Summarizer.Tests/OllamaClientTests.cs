@@ -24,7 +24,9 @@ public class OllamaClientTests
 {
     private static OllamaClient Client(StubHandler handler) => new(
         new HttpClient(handler) { BaseAddress = new Uri("http://localhost:11434/") },
-        Options.Create(new LlmOptions { Model = "qwen3.5:9b", DecisionModel = "pplx-decider-flash", ContextTokens = 12_288, MaxOutputTokens = 200 }));
+        Options.Create(new LlmOptions { Model = "qwen3.5:9b", DecisionModel = "pplx-decider-flash", ContextTokens = 12_288, MaxOutputTokens = 200 }),
+        TestTelemetry.Create(),
+        Options.Create(new TelemetryOptions()));
 
     [Fact]
     public async Task Summary_request_disables_thinking_and_constrains_the_output()

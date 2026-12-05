@@ -50,6 +50,10 @@ var summarizer = builder.AddProject<Projects.Mothership_Summarizer>("summarizer"
     .WithEnvironment("Llm__Endpoint", "http://localhost:11434")
     .WithEnvironment("Llm__Model", "qwen3.5:9b")
     .WithEnvironment("Llm__DecisionModel", "pplx-decider-flash")
+    // Prompts, mail text and model answers on the model spans, for the GenAI visualizer.
+    // Fixture mail only: the summarizer refuses this setting outside Development.
+    .WithEnvironment("DOTNET_ENVIRONMENT", "Development")
+    .WithEnvironment("Telemetry__CaptureModelContent", "true")
     .WaitForCompletion(kafkaInit);
 
 var web = builder.AddExecutable("web-templ", "go", "../Mothership.Web",
