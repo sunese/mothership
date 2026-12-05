@@ -29,13 +29,25 @@ func newHandler() http.Handler {
 	if os.Getenv("DEV") != "" {
 		assets = os.DirFS(".")
 	}
-	mux.Handle("GET /static/", http.FileServerFS(assets))
+	static := http.FileServerFS(assets)
+	if os.Getenv("DEV") != "" {
+		static = noStore(static)
+	}
+	mux.Handle("GET /static/", static)
 
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		render(w, r, views.Home())
 	})
 
 	return mux
+}
+
+// noStore stops the browser from caching responses.
+func noStore(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		next.ServeHTTP(w, r)
+	})
 }
 
 func render(w http.ResponseWriter, r *http.Request, c templ.Component) {
