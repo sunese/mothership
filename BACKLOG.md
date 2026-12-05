@@ -14,14 +14,14 @@ Decided: C#, Ollama only through `Llm__Endpoint` and `Llm__Model`, no cloud, no 
 - [x] Build the summarizer, with the local-network guard on every connection (see "How the summarizer runs").
 - [x] Add sample events for both to `contracts/samples/`, with C# and Go tests.
 - [x] Run the `10-prompt-injection.eml` fixture through the real models: valid output, correct summary, `aiInstructions` set.
-- [ ] Teach `Web` both events: show summary, category, urgency and an "action needed" marker on each row, a warning (with the summary hidden) for mail flagged as phishing or containing AI instructions, "Not summarized yet" before a summary exists, and "Summary failed" after `SummarizationFailed`. The original text stays behind "Show original".
+- [x] Teach `Web` both events: show summary, category, urgency and an "action needed" marker on each row, a warning (with the summary hidden) for mail flagged as phishing or containing AI instructions, "Not summarized yet" before a summary exists, and "Summary failed" after `SummarizationFailed`. The original text stays behind "Show original".
 - [ ] Integration tests for the summarizer against a real broker: `SummarizationFailed` with Ollama stopped, and a poison event dead-lettered and committed past.
 - [ ] Telemetry for the summarizer, like the collector's.
 
 ## Small fixes
 
 - [ ] **Dev Kafka image has moved.** Aspire's `AddKafka` now runs `confluentinc/confluent-local:8.4.0`, but `docs/decisions.md` ("Dev-only exception to FOSS: Aspire's AddKafka") says `8.2.0` (Kafka 4.2) and requires Compose to follow Aspire's image. Compose and tests run `apache/kafka:4.2.2`. Check which Kafka version `8.4.0` contains, then either pin the dev image or bump Compose and tests, and update the decision.
-- [ ] **Date shifts on rows with attachments.** In `src/Mothership.Web/views/home.templ`, the row has three items with `justify-between`, so the date moves to the middle when the attachment label is shown. Group the date and the label in one container.
+- [x] **Date shifts on rows with attachments.** Date and attachment label are now grouped on the right.
 - [ ] **No favicon.** The browser requests `/favicon.ico` and gets a 404. Add one under `static/` and link it.
 - [ ] **OTLP endpoint is not checked.** The collector exports telemetry to any `OTEL_EXPORTER_OTLP_ENDPOINT`. Reject one outside the local network at startup, as "Mail data never leaves the local network" in `docs/decisions.md` requires.
 

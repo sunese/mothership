@@ -99,6 +99,78 @@ func TestHomeShowsAttachmentCount(t *testing.T) {
 	}
 }
 
+func TestHomeShowsSummaryAndTags(t *testing.T) {
+	html := renderHome(t, []inbox.Mail{{ID: "proton-7-42", Summary: inbox.Summary{
+		State:        inbox.SummaryDone,
+		Text:         "Nordic Power sent the October invoice.",
+		Category:     "finance",
+		Urgency:      "high",
+		ActionNeeded: true,
+	}}}, true)
+
+	for _, want := range []string{"Nordic Power sent the October invoice.", ">Finance<", ">Urgent<", ">Action needed<"} {
+		if !strings.Contains(html, want) {
+			t.Errorf("rendered HTML does not contain %q", want)
+		}
+	}
+}
+
+func TestHomeHidesSummaryOfFlaggedMail(t *testing.T) {
+	tests := map[string]inbox.Summary{
+		"phishing":        {State: inbox.SummaryDone, Text: "Bank account locked", Phishing: true},
+		"ai instructions": {State: inbox.SummaryDone, Text: "Bank account locked", AIInstructions: true},
+	}
+	for name, s := range tests {
+		t.Run(name, func(t *testing.T) {
+			html := renderHome(t, []inbox.Mail{{ID: "proton-7-6", Summary: s}}, true)
+
+			if strings.Contains(html, "Bank account locked") {
+				t.Error("summary of a flagged mail was rendered")
+			}
+			if !strings.Contains(html, "The summary is hidden") || !strings.Contains(html, warningTitle(s)) {
+				t.Error("warning not rendered")
+			}
+		})
+	}
+}
+
+func TestHomeShowsPendingAndFailedSummaries(t *testing.T) {
+	html := renderHome(t, []inbox.Mail{
+		{ID: "a", Summary: inbox.Summary{State: inbox.SummaryPending}},
+		{ID: "b", Summary: inbox.Summary{State: inbox.SummaryFailed}},
+	}, true)
+
+	if !strings.Contains(html, "Not summarized yet") || !strings.Contains(html, "Summary failed") {
+		t.Error("pending or failed state not rendered")
+	}
+}
+
+func TestHomeShowsNoSummaryStateForSkippedMail(t *testing.T) {
+	html := renderHome(t, []inbox.Mail{{ID: "proton-7-43", Skipped: true, SkipReason: "TooLarge"}}, true)
+
+	if strings.Contains(html, "Not summarized yet") {
+		t.Error("skipped mail shown as waiting for a summary")
+	}
+}
+
+func TestHomeEscapesSummary(t *testing.T) {
+	html := renderHome(t, []inbox.Mail{{ID: "a", Summary: inbox.Summary{
+		State:    inbox.SummaryDone,
+		Text:     `<script>alert(1)</script>`,
+		Category: `<img src=x onerror=alert(1)>`,
+	}}}, true)
+
+	if strings.Contains(html, "<script>alert") || strings.Contains(html, "<img") {
+		t.Error("summary or category rendered as markup")
+	}
+	if !strings.Contains(html, "&lt;script&gt;alert(1)&lt;/script&gt;") {
+		t.Error("escaped summary not found")
+	}
+	if !strings.Contains(html, ">Other<") {
+		t.Error("unknown category not shown as Other")
+	}
+}
+
 func TestHomeShowsSkippedReason(t *testing.T) {
 	html := renderHome(t, []inbox.Mail{{ID: "proton-7-43", Skipped: true, SkipReason: "TooLarge"}}, true)
 

@@ -61,14 +61,18 @@ templ mailList(mails []inbox.Mail) {
 			<li class="px-6 py-4">
 				<div class="flex items-baseline justify-between gap-4">
 					<p class="truncate font-medium">{ subjectText(m) }</p>
-					<span class="shrink-0 text-sm text-slate-500">{ sentText(m) }</span>
-					if m.Attachments > 0 {
-						<span class="shrink-0 text-sm text-slate-500">{ attachmentsText(m) }</span>
-					}
+					<div class="flex shrink-0 gap-3 text-sm text-slate-500">
+						<span>{ sentText(m) }</span>
+						if m.Attachments > 0 {
+							<span>{ attachmentsText(m) }</span>
+						}
+					</div>
 				</div>
 				<p class="truncate text-sm text-slate-600">{ fromText(m) }</p>
 				if m.Skipped {
 					<p class="mt-1 text-sm text-amber-700">{ skipText(m) }</p>
+				} else {
+					@summary(m.Summary)
 				}
 				if m.Body != "" {
 					<details class="mt-2">
@@ -79,4 +83,33 @@ templ mailList(mails []inbox.Mail) {
 			</li>
 		}
 	</ul>
+}
+
+// summary shows the summarizer's result. A flagged mail gets a warning instead
+// of its summary, which may have been steered by the mail.
+templ summary(s inbox.Summary) {
+	switch s.State {
+		case inbox.SummaryPending:
+			<p class="mt-2 text-sm text-slate-400 italic">Not summarized yet</p>
+		case inbox.SummaryFailed:
+			<p class="mt-2 text-sm text-slate-500">Summary failed</p>
+		case inbox.SummaryDone:
+			<div class="mt-2 flex flex-wrap gap-2 text-xs font-medium">
+				<span class="rounded-full bg-slate-100 px-2 py-0.5 text-slate-700">{ categoryText(s.Category) }</span>
+				if s.Urgency == "high" {
+					<span class="rounded-full bg-red-100 px-2 py-0.5 text-red-800">Urgent</span>
+				}
+				if s.ActionNeeded {
+					<span class="rounded-full bg-indigo-100 px-2 py-0.5 text-indigo-800">Action needed</span>
+				}
+			</div>
+			if s.Flagged() {
+				<div class="mt-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+					<p class="font-semibold">{ warningTitle(s) }</p>
+					<p class="mt-1">The summary is hidden because this mail may try to mislead. Read the original with care and do not act on its links or requests.</p>
+				</div>
+			} else {
+				<p class="mt-2 text-slate-800">{ s.Text }</p>
+			}
+	}
 }

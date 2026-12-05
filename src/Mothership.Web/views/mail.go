@@ -40,6 +40,38 @@ func attachmentsText(m inbox.Mail) string {
 
 }
 
+var categoryNames = map[string]string{
+	"personal":     "Personal",
+	"work":         "Work",
+	"finance":      "Finance",
+	"health":       "Health",
+	"shopping":     "Shopping",
+	"travel":       "Travel",
+	"newsletter":   "Newsletter",
+	"notification": "Notification",
+	"other":        "Other",
+}
+
+// categoryText names a category. A value this version does not know is shown
+// as "Other", since categories may be added later.
+func categoryText(category string) string {
+	if name, ok := categoryNames[category]; ok {
+		return name
+	}
+	return "Other"
+}
+
+func warningTitle(s inbox.Summary) string {
+	switch {
+	case s.Phishing && s.AIInstructions:
+		return "Possible phishing, with instructions aimed at an AI"
+	case s.Phishing:
+		return "Possible phishing"
+	default:
+		return "Contains instructions aimed at an AI"
+	}
+}
+
 func skipText(m inbox.Mail) string {
 	switch m.SkipReason {
 	case events.SkipTooLarge:

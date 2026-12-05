@@ -26,44 +26,77 @@ type Mail struct {
 	SkipReason events.SkipReason
 	// Attachments is the number of attachments, 0 for a skipped mail.
 	Attachments int
+	Summary     Summary
+}
+
+// SummaryState says whether a mail has a summary.
+type SummaryState int
+
+const (
+	// SummaryPending means no summary event has been seen yet.
+	SummaryPending SummaryState = iota
+	// SummaryDone means the mail was summarized.
+	SummaryDone
+	// SummaryFailed means summarizing failed.
+	SummaryFailed
+)
+
+// Summary is the summarizer's result for one mail. The fields other than
+// State are set only when State is SummaryDone. Text is untrusted.
+type Summary struct {
+	State          SummaryState
+	Text           string
+	Category       string
+	Urgency        string
+	ActionNeeded   bool
+	Phishing       bool
+	AIInstructions bool
+}
+
+// Flagged reports whether the mail may be phishing or contains instructions
+// aimed at an AI. A flagged mail's summary is not shown.
+func (s Summary) Flagged() bool {
+	return s.Phishing || s.AIInstructions
 }
 
 // Inbox holds the latest state of every mail, keyed by mail id. It is safe
 // for concurrent use.
 type Inbox struct {
-	mu    sync.RWMutex
-	mails map[string]Mail
+	mu        sync.RWMutex
+	mails     map[string]Mail
+	summaries map[string]Summary
 }
 
 // New returns an empty Inbox.
 func New() *Inbox {
-	return &Inbox{mails: map[string]Mail{}}
+	return &Inbox{mails: map[string]Mail{}, summaries: map[string]Summary{}}
 }
 
 // Apply updates the inbox with one event. Unknown event types are ignored.
-// Applying the same event again leaves the inbox unchanged.
+// Applying the same event again leaves the inbox unchanged. Summaries are kept
+// apart from mails, so the order of a mail's events does not matter and a
+// mail collected again keeps its summary.
 func (in *Inbox) Apply(eventType string, value []byte) error {
-	var m Mail
 	switch eventType {
 	case events.MailCollectedType:
 		var e events.MailCollected
 		if err := json.Unmarshal(value, &e); err != nil {
 			return fmt.Errorf("decode %s: %w", eventType, err)
 		}
-		m = Mail{
+		return in.putMail(Mail{
 			ID:          e.MailID,
 			Subject:     deref(e.Subject),
 			From:        deref(e.From),
 			SentAt:      e.SentAt,
 			Body:        e.Body,
 			Attachments: e.Attachments.Count,
-		}
+		})
 	case events.MailSkippedType:
 		var e events.MailSkipped
 		if err := json.Unmarshal(value, &e); err != nil {
 			return fmt.Errorf("decode %s: %w", eventType, err)
 		}
-		m = Mail{
+		m := Mail{
 			ID:         e.MailID,
 			Subject:    deref(e.Subject),
 			From:       deref(e.From),
@@ -73,25 +106,60 @@ func (in *Inbox) Apply(eventType string, value []byte) error {
 		if e.SentAt != nil {
 			m.SentAt = *e.SentAt
 		}
+		return in.putMail(m)
+	case events.MailSummarizedType:
+		var e events.MailSummarized
+		if err := json.Unmarshal(value, &e); err != nil {
+			return fmt.Errorf("decode %s: %w", eventType, err)
+		}
+		return in.putSummary(e.MailID, Summary{
+			State:          SummaryDone,
+			Text:           e.Summary,
+			Category:       e.Category,
+			Urgency:        e.Urgency,
+			ActionNeeded:   e.ActionNeeded,
+			Phishing:       e.Phishing,
+			AIInstructions: e.AIInstructions,
+		})
+	case events.SummarizationFailedType:
+		var e events.SummarizationFailed
+		if err := json.Unmarshal(value, &e); err != nil {
+			return fmt.Errorf("decode %s: %w", eventType, err)
+		}
+		return in.putSummary(e.MailID, Summary{State: SummaryFailed})
 	default:
 		return nil
 	}
+}
+
+func (in *Inbox) putMail(m Mail) error {
 	if m.ID == "" {
 		return errors.New("event has no mail id")
 	}
-
 	in.mu.Lock()
 	defer in.mu.Unlock()
 	in.mails[m.ID] = m
 	return nil
 }
 
-// Mails returns every mail, newest first. Mails without a date come last.
-// Ties are ordered by id, so the order is deterministic.
+func (in *Inbox) putSummary(mailID string, s Summary) error {
+	if mailID == "" {
+		return errors.New("event has no mail id")
+	}
+	in.mu.Lock()
+	defer in.mu.Unlock()
+	in.summaries[mailID] = s
+	return nil
+}
+
+// Mails returns every mail with its summary, newest first. Mails without a
+// date come last. Ties are ordered by id, so the order is deterministic.
+// A summary whose mail has not been seen is not listed.
 func (in *Inbox) Mails() []Mail {
 	in.mu.RLock()
 	mails := make([]Mail, 0, len(in.mails))
-	for _, m := range in.mails {
+	for id, m := range in.mails {
+		m.Summary = in.summaries[id]
 		mails = append(mails, m)
 	}
 	in.mu.RUnlock()
