@@ -2,6 +2,8 @@
 
 A personal, local, event-driven system. It reads a Proton Mail inbox read-only, summarizes each mail with a local LLM, and serves an HTML overview page. It is built as small independent apps (mostly C#, with a Go frontend) around an Apache Kafka event log, so any app's state can be rebuilt by replaying events.
 
+Mothership is an alternative to agent tools such as OpenClaw. LLMs are reached only through programmatic, type-safe interfaces: code calls the model with a defined input and validates a typed output. The model never drives the system.
+
 This is a learning project, and the code is written by hand. Prefer clear, idiomatic patterns over shortcuts, and simple designs over clever ones.
 
 Phase 1 is mail only. Do not build calendar or other sources yet, but do not make them hard to add.
@@ -127,6 +129,10 @@ The AppHost runs Kafka through Aspire's `AddKafka` with a data volume and Kafka 
 - Small files, small apps, explicit names. No clever abstractions without a stated reason in `docs/decisions.md`.
 - Keep the LLM prompt in one versioned file, and record `model` and `promptVersion` in every `MailSummarized` event.
 - Comments and documentation are neutral, concise and precise. Leave out intentions or design context that does not help the reader. Avoid, for example: "/// What the collector reports about one attachment. Extracted by code, never by the LLM." The second sentence is irrelevant there.
+
+## Git
+
+- Never stage changes in Git unless explicitly told to.
 
 ## Language
 
