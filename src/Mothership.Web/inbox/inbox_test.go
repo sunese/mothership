@@ -35,6 +35,7 @@ func TestApplyCollected(t *testing.T) {
 		Subject:     "Invoice for November",
 		From:        "billing@example.com",
 		SentAt:      time.Date(2026, 11, 20, 7, 30, 0, 0, time.UTC),
+		Body:        "Your invoice for November is attached. Amount due: 42.00 EUR.",
 		Attachments: 2,
 	}}
 	got := in.Mails()

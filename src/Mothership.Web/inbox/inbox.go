@@ -19,6 +19,8 @@ type Mail struct {
 	Subject string // Empty if the mail has none.
 	From    string // Empty if the mail has none.
 	SentAt  time.Time
+	// Body is the sanitized plain text, empty for a skipped mail.
+	Body string
 	// Skipped is true if the mail was found but not downloaded.
 	Skipped    bool
 	SkipReason events.SkipReason
@@ -53,6 +55,7 @@ func (in *Inbox) Apply(eventType string, value []byte) error {
 			Subject:     deref(e.Subject),
 			From:        deref(e.From),
 			SentAt:      e.SentAt,
+			Body:        e.Body,
 			Attachments: e.Attachments.Count,
 		}
 	case events.MailSkippedType:

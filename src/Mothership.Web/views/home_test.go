@@ -50,6 +50,41 @@ func TestHomeShowsLoadingUntilReady(t *testing.T) {
 	}
 }
 
+func TestHomeShowsBodyBehindDetails(t *testing.T) {
+	html := renderHome(t, []inbox.Mail{{ID: "proton-7-42", Body: "Line one\nLine two"}}, true)
+
+	if !strings.Contains(html, "<details") || !strings.Contains(html, "Show original") {
+		t.Error("details element with Show original not found")
+	}
+	if !strings.Contains(html, "Line one\nLine two") {
+		t.Error("body with its line break not found")
+	}
+}
+
+func TestHomeHasNoDetailsWithoutBody(t *testing.T) {
+	html := renderHome(t, []inbox.Mail{{ID: "proton-7-43", Skipped: true}}, true)
+
+	if strings.Contains(html, "<details") {
+		t.Error("details element rendered for a mail without a body")
+	}
+}
+
+func TestHomeEscapesBody(t *testing.T) {
+	html := renderHome(t, []inbox.Mail{{
+		ID:   "proton-7-42",
+		Body: `</div></details><script>alert(1)</script><a href="javascript:alert(2)" hx-get="/x">click</a>`,
+	}}, true)
+
+	for _, raw := range []string{"<script>alert", "<a href", `hx-get="/x"`} {
+		if strings.Contains(html, raw) {
+			t.Errorf("rendered HTML contains %q", raw)
+		}
+	}
+	if strings.Count(html, "</details>") != 1 {
+		t.Error("body closed the details element")
+	}
+}
+
 func TestHomeShowsAttachmentCount(t *testing.T) {
 	tests := map[int]string{0: "", 1: "1 attachment", 2: "2 attachments"}
 	for count, want := range tests {
