@@ -1,5 +1,8 @@
 using System.Text.Json;
 using Mothership.Contracts;
+using Mothership.Contracts.Events;
+using Mothership.Summarizer.Events;
+using Mothership.Summarizer.Summarization;
 
 namespace Mothership.Summarizer;
 

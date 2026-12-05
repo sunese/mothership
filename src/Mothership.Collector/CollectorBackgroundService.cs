@@ -1,7 +1,12 @@
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Mothership.Contracts;
+using Mothership.Collector.Checkpoints;
+using Mothership.Collector.Configuration;
+using Mothership.Collector.Events;
+using Mothership.Collector.Imap;
+using Mothership.Collector.Telemetry;
+using Mothership.Contracts.Events;
 
 namespace Mothership.Collector;
 

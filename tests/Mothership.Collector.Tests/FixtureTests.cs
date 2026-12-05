@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text;
 using MimeKit;
+using Mothership.Collector.Imap;
+using Mothership.Collector.Sanitization;
 
 namespace Mothership.Collector.Tests;
 

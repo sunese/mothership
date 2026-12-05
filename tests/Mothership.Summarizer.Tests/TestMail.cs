@@ -1,4 +1,5 @@
-using Mothership.Contracts;
+using Mothership.Contracts.Events;
+using Mothership.Summarizer.Ollama;
 
 namespace Mothership.Summarizer.Tests;
 

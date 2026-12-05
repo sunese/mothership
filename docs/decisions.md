@@ -2,6 +2,12 @@
 
 Newest first. Removed and superseded decisions are in git history.
 
+## 2026-12-05: C# projects use folders by concern; namespaces match folders
+
+**Decision.** Files in each C# project are grouped in one level of folders by concern (`Configuration/`, `Events/`, `Telemetry/`, and one folder per external system or domain step). The namespace matches the folder, as the .NET convention and analyzer rule IDE0130 expect. Test projects mirror the source folders. The layout is described in `CLAUDE.md` under "Repository layout".
+
+**Why.** The flat projects had grown to about 20 files each, mixing options, IMAP, Kafka and sanitization code. Folders show each app's parts at a glance; matching namespaces make every cross-concern dependency an explicit `using`. Source: https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0130
+
 ## 2026-12-05: How the summarizer runs
 
 **Decision.**
@@ -238,7 +244,7 @@ The 9b summaries are also more complete: date, time and deadline for the dinner,
 
 **Known gaps.** Hiding is detected from inline styles only. Not detected: classes hidden by a `<style>` sheet, text coloured like its background, `clip`, `transform` and similar.
 
-**Verified.** Unit tests in `tests/Mothership.Collector.Tests/BodySanitizerTests.cs` (hostile markup, hidden-element styles, unclosed markup, URL forms including zero-width and fullwidth, unsafe characters, layout, caps, deep nesting). **Not verified:** real mail from Proton Bridge, large real-world newsletters, and whether 20,000 characters suits the summarizer's context window.
+**Verified.** Unit tests in `tests/Mothership.Collector.Tests/Sanitization/BodySanitizerTests.cs` (hostile markup, hidden-element styles, unclosed markup, URL forms including zero-width and fullwidth, unsafe characters, layout, caps, deep nesting). **Not verified:** real mail from Proton Bridge, large real-world newsletters, and whether 20,000 characters suits the summarizer's context window.
 
 ## 2026-11-21: Mail id includes an account label; sender is an address only; skipped mails are events
 

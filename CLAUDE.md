@@ -67,6 +67,33 @@ docs/   decisions.md
 - The event contract is the JSON wire format. `Contracts` is its C# binding and holds event types and serialization only. Apps in other languages define their own types, and each language's tests deserialize the same sample events.
 - Do not add shared projects casually. Shared code is how independent apps become coupled.
 
+### Inside a C# project
+
+Group files by concern in folders. The namespace matches the folder (`Imap/ImapService.cs` is in `Mothership.Collector.Imap`). The project root holds only `Program.cs`, the hosted service and the handler it drives.
+
+| Folder | Holds |
+| --- | --- |
+| `Configuration/` | options classes and their validators |
+| `Events/` | building and publishing events (`IEventPublisher`, `EventPublisher`, event factories) |
+| `Telemetry/` | the app's `ActivitySource`, `Meter` and telemetry helpers |
+| `Network/` | local-network checks |
+| `Prompts/` | versioned prompt files, embedded as resources |
+| one folder per external system or domain step | for example `Imap/`, `Checkpoints/`, `Sanitization/`, `Ollama/`, `Summarization/` |
+
+```
+src/Mothership.Collector/      Program.cs, CollectorBackgroundService.cs
+  Checkpoints/  Configuration/  Events/  Imap/  Sanitization/  Telemetry/
+src/Mothership.Summarizer/     Program.cs, SummarizerBackgroundService.cs, MailEventHandler.cs
+  Configuration/  Events/  Network/  Ollama/  Prompts/  Summarization/  Telemetry/
+src/Mothership.Contracts/      Topics.cs, EventHeaders.cs, EventJson.cs
+  Events/       event records and their enums
+```
+
+- Add a folder when a concern has two or more files, or one file that clearly belongs to a named concern. Do not nest deeper than one level.
+- Interfaces live next to their implementation, not in a separate `Interfaces/` folder.
+- Test projects mirror the source folders (`tests/Mothership.Collector.Tests/Imap/ImapServiceTests.cs`, namespace `Mothership.Collector.Tests.Imap`). Shared test helpers stay at the test project root.
+- Go (`Web`) uses one package per directory as usual: `events/`, `feed/`, `inbox/`, `views/`.
+
 ## Hard rules
 
 - Polyglot is fine: record each app's language in `docs/decisions.md`. C# targets .NET 11. `Web` is Go with templ and htmx.

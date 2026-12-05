@@ -3,6 +3,9 @@ using Confluent.Kafka;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Mothership.Contracts;
+using Mothership.Contracts.Events;
+using Mothership.Summarizer.Events;
+using Mothership.Summarizer.Telemetry;
 
 namespace Mothership.Summarizer;
 
