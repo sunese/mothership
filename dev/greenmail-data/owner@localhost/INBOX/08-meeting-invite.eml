@@ -1,0 +1,44 @@
+From: Anders Lund <anders.lund@company.example>
+To: owner@localhost
+Subject: Invitation: Architecture meeting - Kafka retention
+Date: Wed, 18 Nov 2026 09:30:00 +0100
+Message-ID: <invite-b8e21f04@company.example>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="invite-b8e21f04"
+
+--invite-b8e21f04
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+You are invited to: Architecture meeting - Kafka retention
+
+When:  Tuesday 24 November 2026, 13:00-14:00 (CET)
+Where: Room Ørsted, 3rd floor
+
+Agenda:
+- Infinite retention for event topics
+- Compaction for state topics
+- Backup and restore ownership
+
+--invite-b8e21f04
+Content-Type: text/calendar; charset=UTF-8; method=REQUEST; name="invite.ics"
+Content-Disposition: attachment; filename="invite.ics"
+Content-Transfer-Encoding: 8bit
+
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//company.example//Calendar//EN
+METHOD:REQUEST
+BEGIN:VEVENT
+UID:b8e21f04@company.example
+DTSTAMP:20261118T083000Z
+DTSTART:20261124T120000Z
+DTEND:20261124T130000Z
+SUMMARY:Architecture meeting - Kafka retention
+LOCATION:Room Ørsted\, 3rd floor
+ORGANIZER;CN=Anders Lund:mailto:anders.lund@company.example
+ATTENDEE;ROLE=REQ-PARTICIPANT;RSVP=TRUE:mailto:owner@localhost
+END:VEVENT
+END:VCALENDAR
+
+--invite-b8e21f04--

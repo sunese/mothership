@@ -7,12 +7,15 @@ Message-ID: <a91c33e0-review@company.example>
 In-Reply-To: <f02b77aa-proposal@company.example>
 References: <f02b77aa-proposal@company.example>
 MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="review-a91c33e0"
+
+--review-a91c33e0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
 
 Hi,
 
-Thanks for the proposal. I've added a few comments in the doc,
+Thanks for the proposal. My comments are in the attached notes,
 mostly about how we handle compaction for the state topics.
 
 Could you take a look and reply before Tuesday's architecture
@@ -23,3 +26,18 @@ Anders
 
 > On 13 Nov 2026, owner wrote:
 > Attached is the draft for infinite retention on the event topics.
+
+--review-a91c33e0
+Content-Type: text/markdown; charset=UTF-8; name="retention-proposal-comments.md"
+Content-Disposition: attachment; filename="retention-proposal-comments.md"
+Content-Transfer-Encoding: 8bit
+
+# Comments on the retention proposal
+
+1. Infinite retention on `orders.events` is fine. Estimate the disk
+   growth for the next two years before Tuesday.
+2. State topics should stay compacted, not infinite. Add
+   `min.compaction.lag.ms` so consumers see every update at least once.
+3. Who owns restoring a topic from backup? The runbook does not say.
+
+--review-a91c33e0--
