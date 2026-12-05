@@ -2,8 +2,9 @@ var builder = DistributedApplication.CreateBuilder(args);
 
 builder.AddDockerComposeEnvironment("env");
 
+// No data volume: every AppHost start begins with an empty log, so fixture changes show up
+// and earlier runs leave no duplicates.
 var kafka = builder.AddKafka("kafka")
-    .WithDataVolume()
     .WithKafkaUI();
 
 // One-shot topic creation. Same image and script as Compose. Uses the broker's internal

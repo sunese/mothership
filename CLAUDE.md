@@ -121,7 +121,7 @@ Integration tests need Docker (Testcontainers). For the full dev environment, ru
 
 ## Dev environment
 
-The AppHost runs Kafka through Aspire's `AddKafka` with a data volume and Kafka UI (dev-only FOSS exception; its image must never appear in Compose), GreenMail seeded with fixtures, Ollama with a very small model, and the apps. A mode switch points the summarizer at an external Ollama endpoint, with a separate Kafka volume per mode.
+The AppHost runs Kafka through Aspire's `AddKafka` without a data volume (every start begins with an empty log) and with Kafka UI (dev-only FOSS exception; its image must never appear in Compose), GreenMail seeded with fixtures, Ollama with a very small model, and the apps. A mode switch points the summarizer at an external Ollama endpoint, with a separate Kafka volume per mode.
 
 ## Style
 

@@ -2,6 +2,21 @@
 
 Newest first. Removed and superseded decisions are in git history.
 
+## 2026-12-05: Dev Kafka has no data volume
+
+**Decision.** The AppHost's Kafka has no data volume. The container has the default session lifetime, so it is removed when the AppHost stops and every start begins with an empty log.
+
+**Why.** GreenMail gets a new UIDVALIDITY on every start, so a kept log showed each fixture again under new mail ids, and edited fixtures appeared next to their old versions. An empty log matches the fixtures exactly.
+
+**Consequences.**
+- Every AppHost start collects and summarizes all fixtures again.
+- Restarting only GreenMail during a run still collects the fixtures again under new ids. Restart the AppHost instead.
+
+**Revisit if.** The external-Ollama mode or a real mailbox is used in dev, where re-summarizing everything on each start is slow. That mode gets its own volume.
+
+**Sources.**
+- Resource lifetimes (session is the default; the resource is disposed of when the AppHost stops): https://aspire.dev/app-host/resource-lifetimes/
+
 ## 2026-12-05: Web replays mail.events into memory with franz-go
 
 **Decision.**
@@ -222,7 +237,7 @@ Newest first. Removed and superseded decisions are in git history.
 
 ## 2026-11-15: Dev-only exception to FOSS: Aspire's AddKafka
 
-**Decision.** The dev AppHost uses Aspire's `AddKafka` with `WithDataVolume()` and `WithKafkaUI()`. Its image, `confluentinc/confluent-local:8.2.0`, bundles Confluent REST Proxy under the Confluent Community License, which is not FOSS. This is the only exception, and it is dev-only: Compose and tests run `apache/kafka:4.2.2`.
+**Decision.** The dev AppHost uses Aspire's `AddKafka` with `WithKafkaUI()`. Its image, `confluentinc/confluent-local:8.2.0`, bundles Confluent REST Proxy under the Confluent Community License, which is not FOSS. This is the only exception, and it is dev-only: Compose and tests run `apache/kafka:4.2.2`.
 
 **Why.** Three calls replace about 20 lines of KRaft settings and add a Kafka UI. The license only restricts offering the software as a competing service.
 
