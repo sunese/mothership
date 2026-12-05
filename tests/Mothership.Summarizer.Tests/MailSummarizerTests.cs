@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Mothership.Contracts;
@@ -14,13 +13,14 @@ internal sealed class FakeModelClient : IModelClient
     public List<string> States { get; } = [];
     public List<string> Inputs { get; } = [];
 
-    public Task<JsonObject> DecideAsync(string state, JsonObject questions, CancellationToken cancellationToken)
+    public Task<IReadOnlyDictionary<string, DecisionAnswer>> DecideAsync(
+        string state, IReadOnlyDictionary<string, DecisionQuestion> questions, CancellationToken cancellationToken)
     {
         States.Add(state);
         return Decisions.Dequeue() switch
         {
-            Exception e => Task.FromException<JsonObject>(e),
-            string json => Task.FromResult(JsonNode.Parse(json)!.AsObject()),
+            Exception e => Task.FromException<IReadOnlyDictionary<string, DecisionAnswer>>(e),
+            string json => Task.FromResult<IReadOnlyDictionary<string, DecisionAnswer>>(TestMail.Answers(json)),
             var other => throw new InvalidOperationException($"Unexpected {other}"),
         };
     }

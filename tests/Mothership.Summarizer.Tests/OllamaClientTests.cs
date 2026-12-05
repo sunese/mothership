@@ -51,14 +51,36 @@ public class OllamaClientTests
     {
         var handler = new StubHandler(_ => StubHandler.Json($$"""{"model": "pplx-decider-flash", "answers": {{TestMail.DentistAnswers}}}"""));
 
-        var answers = await Client(handler).DecideAsync("Subject: x", MailPrompt.DecisionQuestions(), TestContext.Current.CancellationToken);
+        var answers = await Client(handler).DecideAsync("Subject: x", MailPrompt.DecisionQuestions, TestContext.Current.CancellationToken);
 
-        Assert.Equal("health", (string?)answers["category"]!["choice"]);
+        Assert.Equal("health", answers["category"].Choice);
+        Assert.Equal(0.77, answers["action_needed"].Noul);
         var (path, body) = Assert.Single(handler.Requests);
         Assert.Equal("/v1/systemone", path);
         Assert.Equal("pplx-decider-flash", (string?)body["model"]);
         Assert.Equal("Subject: x", (string?)body["state"]);
         Assert.Equal(5, body["questions"]!.AsObject().Count);
+        Assert.Equal("choice", (string?)body["questions"]!["category"]!["type"]);
+        Assert.Equal("Bills, receipts, banking and payments", (string?)body["questions"]!["category"]!["criteria"]!["finance"]);
+        Assert.Equal(3, body["questions"]!["urgency"]!["criteria"]!.AsArray().Count);
+    }
+
+    [Fact]
+    public async Task A_number_sent_as_text_is_invalid_output()
+    {
+        var handler = new StubHandler(_ => StubHandler.Json("""{"answers": {"phishing": {"type": "noul", "noul": "0.9"}}}"""));
+
+        await Assert.ThrowsAsync<InvalidModelOutputException>(() =>
+            Client(handler).DecideAsync("s", MailPrompt.DecisionQuestions, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task A_decision_response_without_answers_is_invalid_output()
+    {
+        var handler = new StubHandler(_ => StubHandler.Json("""{"model": "pplx-decider-flash"}"""));
+
+        await Assert.ThrowsAsync<InvalidModelOutputException>(() =>
+            Client(handler).DecideAsync("s", MailPrompt.DecisionQuestions, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -78,7 +100,7 @@ public class OllamaClientTests
         var handler = new StubHandler(_ => StubHandler.Json("{}", status));
 
         await Assert.ThrowsAsync<ModelUnavailableException>(() =>
-            Client(handler).DecideAsync("s", new JsonObject(), TestContext.Current.CancellationToken));
+            Client(handler).DecideAsync("s", MailPrompt.DecisionQuestions, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -96,6 +118,6 @@ public class OllamaClientTests
         var handler = new StubHandler(_ => StubHandler.Json("<html>"));
 
         await Assert.ThrowsAsync<InvalidModelOutputException>(() =>
-            Client(handler).DecideAsync("s", new JsonObject(), TestContext.Current.CancellationToken));
+            Client(handler).DecideAsync("s", MailPrompt.DecisionQuestions, TestContext.Current.CancellationToken));
     }
 }

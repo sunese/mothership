@@ -28,6 +28,9 @@ internal static class TestMail
         BodySanitizerVersion: 1,
         Attachments: attachments ?? new MailAttachments(0, []));
 
+    public static Dictionary<string, DecisionAnswer> Answers(string json = DentistAnswers) =>
+        System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, DecisionAnswer>>(json, OllamaJson.Options)!;
+
     /// <summary>Decision answers in the shape pplx-decider-flash returned for the dentist fixture.</summary>
     public const string DentistAnswers = """
         {

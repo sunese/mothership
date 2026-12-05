@@ -9,8 +9,10 @@ public class MailPromptTests
     {
         Assert.Contains("untrusted", MailPrompt.SummaryInstructions);
         Assert.Equal(
-            ["category", "urgency", "action_needed", "phishing", "ai_instructions"],
-            MailPrompt.DecisionQuestions().Select(q => q.Key));
+            ["action_needed", "ai_instructions", "category", "phishing", "urgency"],
+            MailPrompt.DecisionQuestions.Keys.Order());
+        Assert.Equal("choice", MailPrompt.DecisionQuestions["category"].Type);
+        Assert.Equal(System.Text.Json.JsonValueKind.Array, MailPrompt.DecisionQuestions["urgency"].Criteria.ValueKind);
     }
 
     [Fact]

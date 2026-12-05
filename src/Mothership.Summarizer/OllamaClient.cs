@@ -1,6 +1,5 @@
 using System.Net.Http.Json;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using Microsoft.Extensions.Options;
 
 namespace Mothership.Summarizer;
@@ -8,8 +7,9 @@ namespace Mothership.Summarizer;
 /// <summary>The two Ollama calls the summarizer makes. Each throws <see cref="ModelUnavailableException"/> when Ollama cannot answer.</summary>
 public interface IModelClient
 {
-    /// <summary>Asks the decision model the typed questions about <paramref name="state"/> and returns the raw <c>answers</c> object.</summary>
-    Task<JsonObject> DecideAsync(string state, JsonObject questions, CancellationToken cancellationToken);
+    /// <summary>Asks the decision model the typed questions about <paramref name="state"/> and returns its answers by question name.</summary>
+    Task<IReadOnlyDictionary<string, DecisionAnswer>> DecideAsync(
+        string state, IReadOnlyDictionary<string, DecisionQuestion> questions, CancellationToken cancellationToken);
 
     /// <summary>Asks the LLM for a summary and returns the raw JSON text of its answer.</summary>
     Task<string> SummarizeAsync(string instructions, string input, CancellationToken cancellationToken);
@@ -27,61 +27,44 @@ public sealed class ModelUnavailableException(string message, Exception? inner =
 /// </remarks>
 public sealed class OllamaClient(HttpClient http, IOptions<LlmOptions> options) : IModelClient
 {
-    private static readonly JsonObject SummarySchema = new()
-    {
-        ["type"] = "object",
-        ["additionalProperties"] = false,
-        ["required"] = new JsonArray("summary"),
-        ["properties"] = new JsonObject
+    /// <summary>The JSON schema Ollama constrains the summary to. A schema is a JSON document, so it stays one.</summary>
+    private static readonly JsonElement SummarySchema = JsonElement.Parse($$"""
         {
-            ["summary"] = new JsonObject { ["type"] = "string", ["maxLength"] = SummaryRules.MaxLength },
-        },
-    };
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["summary"],
+          "properties": { "summary": { "type": "string", "maxLength": {{SummaryRules.MaxLength}} } }
+        }
+        """);
 
-    public async Task<JsonObject> DecideAsync(string state, JsonObject questions, CancellationToken cancellationToken)
+    public async Task<IReadOnlyDictionary<string, DecisionAnswer>> DecideAsync(
+        string state, IReadOnlyDictionary<string, DecisionQuestion> questions, CancellationToken cancellationToken)
     {
-        var request = new JsonObject
-        {
-            ["model"] = options.Value.DecisionModel,
-            ["state"] = state,
-            ["questions"] = questions.DeepClone(),
-        };
-        var response = await PostAsync("v1/systemone", request, cancellationToken);
-        return response["answers"] as JsonObject
-            ?? throw new InvalidModelOutputException("The decision response has no answers object.");
+        var request = new DecisionRequest(options.Value.DecisionModel, state, questions);
+        var response = await PostAsync<DecisionRequest, DecisionResponse>("v1/systemone", request, cancellationToken);
+        return response.Answers ?? throw new InvalidModelOutputException("The decision response has no answers.");
     }
 
     public async Task<string> SummarizeAsync(string instructions, string input, CancellationToken cancellationToken)
     {
-        var request = new JsonObject
-        {
-            ["model"] = options.Value.Model,
-            ["stream"] = false,
-            ["think"] = false,
-            ["format"] = SummarySchema.DeepClone(),
-            ["options"] = new JsonObject
-            {
-                ["temperature"] = 0,
-                ["num_ctx"] = options.Value.ContextTokens,
-                ["num_predict"] = options.Value.MaxOutputTokens,
-            },
-            ["messages"] = new JsonArray(
-                new JsonObject { ["role"] = "system", ["content"] = instructions },
-                new JsonObject { ["role"] = "user", ["content"] = input }),
-        };
-        var response = await PostAsync("api/chat", request, cancellationToken);
-        if (response["done_reason"]?.GetValue<string>() is not "stop")
+        var settings = options.Value;
+        var request = new ChatRequest(
+            Model: settings.Model,
+            Messages: [new ChatMessage("system", instructions), new ChatMessage("user", input)],
+            Format: SummarySchema,
+            Options: new ChatOptions(Temperature: 0, settings.ContextTokens, settings.MaxOutputTokens));
+        var response = await PostAsync<ChatRequest, ChatResponse>("api/chat", request, cancellationToken);
+        if (response.DoneReason != "stop")
             throw new InvalidModelOutputException("The summary was cut off before the model finished.");
-        return response["message"]?["content"]?.GetValue<string>()
-            ?? throw new InvalidModelOutputException("The chat response has no message content.");
+        return response.Message?.Content ?? throw new InvalidModelOutputException("The chat response has no message content.");
     }
 
-    private async Task<JsonObject> PostAsync(string path, JsonObject request, CancellationToken cancellationToken)
+    private async Task<TResponse> PostAsync<TRequest, TResponse>(string path, TRequest request, CancellationToken cancellationToken)
     {
         HttpResponseMessage response;
         try
         {
-            response = await http.PostAsJsonAsync(path, request, cancellationToken);
+            response = await http.PostAsJsonAsync(path, request, OllamaJson.Options, cancellationToken);
         }
         catch (HttpRequestException e)
         {
@@ -99,12 +82,12 @@ public sealed class OllamaClient(HttpClient http, IOptions<LlmOptions> options) 
 
             try
             {
-                return await response.Content.ReadFromJsonAsync<JsonObject>(cancellationToken)
+                return await response.Content.ReadFromJsonAsync<TResponse>(OllamaJson.Options, cancellationToken)
                     ?? throw new InvalidModelOutputException($"Ollama returned an empty body for {path}.");
             }
             catch (JsonException e)
             {
-                throw new InvalidModelOutputException($"Ollama returned invalid JSON for {path}.", e);
+                throw new InvalidModelOutputException($"Ollama returned a body for {path} that does not match the expected shape.", e);
             }
         }
     }

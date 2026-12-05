@@ -29,7 +29,7 @@ public sealed class MailSummarizer(
 
             try
             {
-                var answers = await models.DecideAsync(MailPrompt.MailText(mail), MailPrompt.DecisionQuestions(), cancellationToken);
+                var answers = await models.DecideAsync(MailPrompt.MailText(mail), MailPrompt.DecisionQuestions, cancellationToken);
                 var decision = DecisionReader.Read(answers);
                 var summaryJson = await models.SummarizeAsync(MailPrompt.SummaryInstructions, MailPrompt.SummaryInput(mail), cancellationToken);
                 var summary = SummaryRules.Read(summaryJson);

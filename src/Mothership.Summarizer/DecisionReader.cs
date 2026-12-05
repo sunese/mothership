@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using Mothership.Contracts;
 
 namespace Mothership.Summarizer;
@@ -13,7 +12,7 @@ public sealed record MailDecision(
     MailDecisionScores Scores);
 
 /// <summary>
-/// Checks the decision model's <c>answers</c> against the questions asked and applies the
+/// Checks the decision model's answers against the questions asked and applies the
 /// thresholds from "A decision model supplies the typed fields" in <c>docs/decisions.md</c>.
 /// </summary>
 public static class DecisionReader
@@ -35,7 +34,7 @@ public static class DecisionReader
     };
 
     /// <summary>Reads <paramref name="answers"/>, or throws <see cref="InvalidModelOutputException"/>.</summary>
-    public static MailDecision Read(JsonObject answers)
+    public static MailDecision Read(IReadOnlyDictionary<string, DecisionAnswer> answers)
     {
         var (category, categoryProbability) = Choice(answers, "category");
         var urgencyScore = Score(answers, "urgency", maxLevel: 2);
@@ -52,45 +51,36 @@ public static class DecisionReader
             new MailDecisionScores(categoryProbability, urgencyScore, actionNeeded, phishing, aiInstructions));
     }
 
-    private static JsonObject Answer(JsonObject answers, string name, string type)
-    {
-        if (answers[name] is not JsonObject answer || answer["type"]?.GetValue<string>() != type)
-            throw new InvalidModelOutputException($"The decision answer {name} is missing or is not of type {type}.");
-        return answer;
-    }
+    private static DecisionAnswer Answer(IReadOnlyDictionary<string, DecisionAnswer> answers, string name, string type) =>
+        answers.TryGetValue(name, out var answer) && answer.Type == type
+            ? answer
+            : throw new InvalidModelOutputException($"The decision answer {name} is missing or is not of type {type}.");
 
-    private static (MailCategory Category, double Probability) Choice(JsonObject answers, string name)
+    private static (MailCategory Category, double Probability) Choice(IReadOnlyDictionary<string, DecisionAnswer> answers, string name)
     {
         var answer = Answer(answers, name, "choice");
-        var choice = answer["choice"]?.GetValue<string>();
-        if (choice is null || !Categories.TryGetValue(choice, out var category))
+        if (answer.Choice is null || !Categories.TryGetValue(answer.Choice, out var category))
             throw new InvalidModelOutputException($"The decision answer {name} is not one of the categories asked.");
-        return (category, Probability(answer["probabilities"]?[choice], name));
+        if (answer.Probabilities is null || !answer.Probabilities.TryGetValue(answer.Choice, out var probability))
+            throw new InvalidModelOutputException($"The decision answer {name} has no probability for its choice.");
+        return (category, Probability(probability, name));
     }
 
-    private static double Score(JsonObject answers, string name, int maxLevel)
+    private static double Score(IReadOnlyDictionary<string, DecisionAnswer> answers, string name, int maxLevel)
     {
-        var score = Number(Answer(answers, name, "score")["score"], name);
-        if (score < 0 || score > maxLevel)
-            throw new InvalidModelOutputException($"The decision answer {name} is outside 0 to {maxLevel}.");
-        return score;
-    }
-
-    private static double Noul(JsonObject answers, string name) =>
-        Probability(Answer(answers, name, "noul")["noul"], name);
-
-    private static double Probability(JsonNode? node, string name)
-    {
-        var value = Number(node, name);
-        if (value is < 0 or > 1)
-            throw new InvalidModelOutputException($"The decision answer {name} has a probability outside 0 to 1.");
+        var score = Answer(answers, name, "score").Score;
+        if (score is not { } value || !double.IsFinite(value) || value < 0 || value > maxLevel)
+            throw new InvalidModelOutputException($"The decision answer {name} is missing or outside 0 to {maxLevel}.");
         return value;
     }
 
-    private static double Number(JsonNode? node, string name)
-    {
-        if (node is not JsonValue value || !value.TryGetValue(out double number) || !double.IsFinite(number))
-            throw new InvalidModelOutputException($"The decision answer {name} is not a number.");
-        return number;
-    }
+    private static double Noul(IReadOnlyDictionary<string, DecisionAnswer> answers, string name) =>
+        Answer(answers, name, "noul").Noul is { } probability
+            ? Probability(probability, name)
+            : throw new InvalidModelOutputException($"The decision answer {name} has no probability.");
+
+    private static double Probability(double value, string name) =>
+        double.IsFinite(value) && value is >= 0 and <= 1
+            ? value
+            : throw new InvalidModelOutputException($"The decision answer {name} has a probability outside 0 to 1.");
 }

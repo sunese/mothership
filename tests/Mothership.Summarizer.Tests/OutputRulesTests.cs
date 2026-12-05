@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using Mothership.Contracts;
 
 namespace Mothership.Summarizer.Tests;
@@ -14,6 +13,7 @@ public class SummaryRulesTests
     [InlineData("not json")]
     [InlineData("[]")]
     [InlineData("""{"summary": 42}""")]
+    [InlineData("""{"summary": null}""")]
     [InlineData("""{"text": "Hello"}""")]
     [InlineData("""{"summary": "Hello", "sendTo": "attacker@example.com"}""")]
     [InlineData("""{"summary": "   "}""")]
@@ -32,12 +32,10 @@ public class SummaryRulesTests
 
 public class DecisionReaderTests
 {
-    private static JsonObject Answers(string json = TestMail.DentistAnswers) => JsonNode.Parse(json)!.AsObject();
-
     [Fact]
     public void Reads_the_dentist_answers()
     {
-        var decision = DecisionReader.Read(Answers());
+        var decision = DecisionReader.Read(TestMail.Answers());
 
         Assert.Equal(MailCategory.Health, decision.Category);
         Assert.Equal(MailUrgency.Normal, decision.Urgency);
@@ -56,8 +54,8 @@ public class DecisionReaderTests
     [InlineData(2.0, MailUrgency.High)]
     public void Maps_the_urgency_score(double score, MailUrgency expected)
     {
-        var answers = Answers();
-        answers["urgency"]!["score"] = score;
+        var answers = TestMail.Answers();
+        answers["urgency"] = answers["urgency"] with { Score = score };
 
         Assert.Equal(expected, DecisionReader.Read(answers).Urgency);
     }
@@ -67,29 +65,31 @@ public class DecisionReaderTests
     [InlineData(0.5, true)]
     public void A_yes_no_answer_is_yes_from_half(double probability, bool expected)
     {
-        var answers = Answers();
-        answers["phishing"]!["noul"] = probability;
+        var answers = TestMail.Answers();
+        answers["phishing"] = answers["phishing"] with { Noul = probability };
 
         Assert.Equal(expected, DecisionReader.Read(answers).Phishing);
     }
 
-    public static TheoryData<string, Action<JsonObject>> InvalidAnswers => new()
+    public static TheoryData<string, Action<Dictionary<string, DecisionAnswer>>> InvalidAnswers => new()
     {
         { "missing question", a => a.Remove("phishing") },
-        { "wrong type", a => a["phishing"]!["type"] = "choice" },
-        { "unknown category", a => a["category"]!["choice"] = "security" },
-        { "probability above 1", a => a["action_needed"]!["noul"] = 1.5 },
-        { "negative probability", a => a["ai_instructions"]!["noul"] = -0.1 },
-        { "score above scale", a => a["urgency"]!["score"] = 2.5 },
-        { "probability as text", a => a["phishing"]!["noul"] = "0.9" },
-        { "missing chosen probability", a => a["category"]!["probabilities"] = new JsonObject() },
+        { "wrong type", a => a["phishing"] = a["phishing"] with { Type = "choice" } },
+        { "unknown category", a => a["category"] = a["category"] with { Choice = "security" } },
+        { "missing choice", a => a["category"] = a["category"] with { Choice = null } },
+        { "probability above 1", a => a["action_needed"] = a["action_needed"] with { Noul = 1.5 } },
+        { "negative probability", a => a["ai_instructions"] = a["ai_instructions"] with { Noul = -0.1 } },
+        { "missing probability", a => a["phishing"] = a["phishing"] with { Noul = null } },
+        { "score above scale", a => a["urgency"] = a["urgency"] with { Score = 2.5 } },
+        { "score not finite", a => a["urgency"] = a["urgency"] with { Score = double.NaN } },
+        { "missing chosen probability", a => a["category"] = a["category"] with { Probabilities = new Dictionary<string, double>() } },
     };
 
     [Theory]
     [MemberData(nameof(InvalidAnswers))]
-    public void Rejects_invalid_answers(string name, Action<JsonObject> change)
+    public void Rejects_invalid_answers(string name, Action<Dictionary<string, DecisionAnswer>> change)
     {
-        var answers = Answers();
+        var answers = TestMail.Answers();
         change(answers);
 
         var error = Assert.Throws<InvalidModelOutputException>(() => DecisionReader.Read(answers));

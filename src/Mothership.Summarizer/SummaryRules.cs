@@ -13,25 +13,17 @@ public static class SummaryRules
     /// <summary>Returns the trimmed summary from <paramref name="json"/>, or throws <see cref="InvalidModelOutputException"/>.</summary>
     public static string Read(string json)
     {
-        JsonElement root;
+        SummaryAnswer? answer;
         try
         {
-            root = JsonDocument.Parse(json).RootElement;
+            answer = JsonSerializer.Deserialize<SummaryAnswer>(json, OllamaJson.Options);
         }
         catch (JsonException e)
         {
-            throw new InvalidModelOutputException("The summary answer is not valid JSON.", e);
+            throw new InvalidModelOutputException("The summary answer must be an object with exactly one string field, summary.", e);
         }
 
-        if (root.ValueKind != JsonValueKind.Object
-            || root.EnumerateObject().Count() != 1
-            || !root.TryGetProperty("summary", out var summaryElement)
-            || summaryElement.ValueKind != JsonValueKind.String)
-        {
-            throw new InvalidModelOutputException("The summary answer must be an object with exactly one string field, summary.");
-        }
-
-        var summary = summaryElement.GetString()!.Trim();
+        var summary = answer?.Summary?.Trim() ?? "";
         if (summary.Length is 0 or > MaxLength)
             throw new InvalidModelOutputException($"The summary must be 1 to {MaxLength} characters.");
         if (summary.Contains("://", StringComparison.Ordinal) || summary.Contains("www.", StringComparison.OrdinalIgnoreCase))

@@ -1,6 +1,6 @@
 using System.Reflection;
 using System.Text;
-using System.Text.Json.Nodes;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Mothership.Contracts;
 
@@ -20,8 +20,9 @@ public static partial class MailPrompt
 
     public static string SummaryInstructions { get; } = ReadResource($"summary.v{Version}.txt");
 
-    /// <summary>The decision questions as a JSON object, keyed by question name.</summary>
-    public static JsonObject DecisionQuestions() => JsonNode.Parse(ReadResource($"decision-questions.v{Version}.json"))!.AsObject();
+    /// <summary>The decision questions, keyed by question name.</summary>
+    public static IReadOnlyDictionary<string, DecisionQuestion> DecisionQuestions { get; } =
+        JsonSerializer.Deserialize<Dictionary<string, DecisionQuestion>>(ReadResource($"decision-questions.v{Version}.json"), OllamaJson.Options)!;
 
     /// <summary>
     /// Replaces <c>&lt;</c> and <c>&gt;</c> with look-alike quotation marks, so email text cannot
