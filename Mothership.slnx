@@ -6,7 +6,6 @@
     <Project Path="src/Mothership.Collector/Mothership.Collector.csproj" />
     <Project Path="src/Mothership.Contracts/Mothership.Contracts.csproj" />
     <Project Path="src/Mothership.Notifier/Mothership.Notifier.csproj" />
-    <Project Path="src/Mothership.ServiceDefaults/Mothership.ServiceDefaults.csproj" />
     <Project Path="src/Mothership.Summarizer/Mothership.Summarizer.csproj" />
   </Folder>
   <Folder Name="/tests/">
