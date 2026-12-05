@@ -141,7 +141,13 @@ go build ./...
 go test ./...
 ```
 
-Integration tests need Docker (Testcontainers). For the full dev environment, run the AppHost. Update this section with exact commands once they exist and are verified.
+Integration tests need Docker (Testcontainers) and run as part of `dotnet test`. To run only them:
+
+```
+dotnet test tests/Mothership.IntegrationTests
+```
+
+For the full dev environment, run the AppHost.
 
 ## Testing expectations
 

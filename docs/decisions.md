@@ -2,6 +2,26 @@
 
 Newest first. Removed and superseded decisions are in git history.
 
+## 2026-12-05: Integration tests run the built apps against Testcontainers and a stub Ollama
+
+**Decision.**
+- `tests/Mothership.IntegrationTests` starts the built collector and summarizer as separate processes (`dotnet <App>.dll` from each app's output directory), configured only by environment variables, as in Compose.
+- Kafka is `apache/kafka:4.2.2` through the Testcontainers Kafka module (KRaft), one broker per test class. Topics are created by running `deploy/kafka-init/create-topics.sh` inside the container.
+- The collector runs against GreenMail (`greenmail/standalone:2.1.15`) preloaded with the dev fixtures, one container per test. GreenMail's command log (`-Dgreenmail.verbose`) is checked against an allowlist of read-only IMAP commands.
+- GreenMail offers no STARTTLS on IMAP, so certificate pinning is tested against a minimal fake server in the test project that offers STARTTLS with a self-signed certificate.
+- The summarizer runs against a stub Ollama (Kestrel on a loopback port) that answers `/api/chat` and `/v1/systemone`, records each request, and can return error statuses or invalid answers.
+- Apps are stopped with SIGTERM, so the summarizer's consumer leaves its group; a killed consumer holds the partition until the session timeout (45 seconds by default).
+- The AppHost is not used by the tests. The `Aspire.Hosting.Testing` template test is removed.
+
+**Why.** Running the apps as processes tests what is deployed: configuration binding, startup validation and exit on failure, with no test-only seams in the apps. The AppHost points the summarizer at native Ollama with real models, which are slow, nondeterministic and cannot be made to fail on demand, and it runs the Go frontend through watch tools.
+
+**Not covered.** `Web` (Go): projection rebuild by replay and the GET/HEAD-only check against a real broker. The real Proton Bridge and real models.
+
+**Sources.**
+- Testcontainers for .NET, Kafka module 4.17.0: https://github.com/testcontainers/testcontainers-dotnet/tree/4.17.0/src/Testcontainers.Kafka
+- GreenMail standalone: https://greenmail-mail-test.github.io/greenmail/#deploy_docker_standalone
+- Consumer session timeout: https://kafka.apache.org/documentation/#consumerconfigs_session.timeout.ms
+
 ## 2026-12-05: C# projects use folders by concern; namespaces match folders
 
 **Decision.** Files in each C# project are grouped in one level of folders by concern (`Configuration/`, `Events/`, `Telemetry/`, and one folder per external system or domain step). The namespace matches the folder, as the .NET convention and analyzer rule IDE0130 expect. Test projects mirror the source folders. The layout is described in `CLAUDE.md` under "Repository layout".

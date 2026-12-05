@@ -15,7 +15,7 @@ Decided: C#, Ollama only through `Llm__Endpoint` and `Llm__Model`, no cloud, no 
 - [x] Add sample events for both to `contracts/samples/`, with C# and Go tests.
 - [x] Run the `10-prompt-injection.eml` fixture through the real models: valid output, correct summary, `aiInstructions` set.
 - [x] Teach `Web` both events: show summary, category, urgency and an "action needed" marker on each row, a warning (with the summary hidden) for mail flagged as phishing or containing AI instructions, "Not summarized yet" before a summary exists, and "Summary failed" after `SummarizationFailed`. The original text stays behind "Show original".
-- [ ] Integration tests for the summarizer against a real broker: `SummarizationFailed` with Ollama stopped, and a poison event dead-lettered and committed past.
+- [x] Integration tests for the summarizer against a real broker: `SummarizationFailed` with Ollama stopped, and a poison event dead-lettered and committed past (see "Integration tests run the built apps against Testcontainers and a stub Ollama").
 - [x] Telemetry for the summarizer: traces, GenAI metrics and logs, without mail text (see "How the summarizer runs").
 
 ## Small fixes
