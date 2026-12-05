@@ -1,0 +1,52 @@
+package views
+
+import (
+	"fmt"
+	"mothership/web/events"
+	"mothership/web/inbox"
+)
+
+func subjectText(m inbox.Mail) string {
+	if m.Subject == "" {
+		return "(no subject)"
+	}
+	return m.Subject
+}
+
+func fromText(m inbox.Mail) string {
+	if m.From == "" {
+		return "(unknown sender)"
+	}
+	return m.From
+}
+
+func sentText(m inbox.Mail) string {
+	if m.SentAt.IsZero() {
+		return "no date"
+	}
+	return m.SentAt.Local().Format("2 Jan 2006 15:04")
+}
+
+func attachmentsText(m inbox.Mail) string {
+	if m.Attachments <= 0 {
+		return "no attachments"
+	}
+
+	if m.Attachments == 1 {
+		return "1 attachment"
+	}
+
+	return fmt.Sprintf("%d attachments", m.Attachments)
+
+}
+
+func skipText(m inbox.Mail) string {
+	switch m.SkipReason {
+	case events.SkipTooLarge:
+		return "Not downloaded: too large"
+	case events.SkipSizeUnknown:
+		return "Not downloaded: size unknown"
+	default:
+		return "Not downloaded"
+	}
+}

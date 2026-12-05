@@ -1,15 +1,21 @@
 package main
 
 import (
+	"context"
 	"embed"
 	"io/fs"
 	"log"
 	"net/http"
 	"os"
+	"strings"
 
+	"mothership/web/events"
+	"mothership/web/feed"
+	"mothership/web/inbox"
 	"mothership/web/views"
 
 	"github.com/a-h/templ"
+	"github.com/twmb/franz-go/pkg/kgo"
 )
 
 //go:embed static
@@ -17,11 +23,37 @@ var embedded embed.FS
 
 func main() {
 	addr := env("ADDR", "localhost:8080")
+	brokers := os.Getenv("ConnectionStrings__kafka")
+	if brokers == "" {
+		log.Fatal("ConnectionStrings__kafka is not set")
+	}
+
+	// No consumer group: the read model lives in memory, so every start
+	// replays the topic from the earliest offset.
+	client, err := kgo.NewClient(
+		kgo.SeedBrokers(strings.Split(brokers, ",")...),
+		kgo.ConsumeTopics(events.Topic),
+	)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer client.Close()
+
+	ctx := context.Background()
+	mail := inbox.New()
+	mailFeed, err := feed.New(ctx, client, mail)
+	if err != nil {
+		log.Fatal(err)
+	}
+	go func() {
+		log.Fatal(mailFeed.Run(ctx))
+	}()
+
 	log.Printf("listening on http://%s", addr)
-	log.Fatal(http.ListenAndServe(addr, newHandler()))
+	log.Fatal(http.ListenAndServe(addr, newHandler(mail, mailFeed)))
 }
 
-func newHandler() http.Handler {
+func newHandler(mail *inbox.Inbox, mailFeed *feed.Feed) http.Handler {
 	mux := http.NewServeMux()
 
 	// DEV serves assets from disk so CSS changes show up without a rebuild.
@@ -36,7 +68,7 @@ func newHandler() http.Handler {
 	mux.Handle("GET /static/", static)
 
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
-		render(w, r, views.Home())
+		render(w, r, views.Home(mail.Mails(), mailFeed.Ready()))
 	})
 
 	return mux

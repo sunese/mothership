@@ -2,6 +2,23 @@
 
 Newest first. Removed and superseded decisions are in git history.
 
+## 2026-12-05: Web replays mail.events into memory with franz-go
+
+**Decision.**
+- `Web` consumes `mail.events` with franz-go (`kgo.ConsumeTopics`, no consumer group), which starts at the earliest offset, and applies each record to an in-memory read model.
+- At startup it lists the topic's start and end offsets with `kadm`. Until every record before those end offsets is applied, the page shows a loading message instead of a partial list. A missing topic or unreachable broker fails startup.
+- A record without an `event-type` header, or one whose value cannot be decoded, is logged by topic, partition and offset and skipped. `Web` has no consumer group and no producer, so it cannot dead-letter or retry. Stopping would keep the page down until the log is repaired.
+- Unknown event types are ignored. The latest event per mail id wins, so duplicates leave the model unchanged.
+- The broker list comes from `ConnectionStrings__kafka`, comma-separated.
+
+**Not used.** `kfake`, franz-go's fake broker, has no tagged releases, only pseudo-versions. The catch-up logic is a pure type (`feed.Progress`) with unit tests instead.
+
+**Not verified.** No automated test runs `Web` against a real broker. It was checked by hand against the dev AppHost's Kafka.
+
+**Sources.**
+- `ConsumeTopics` ("By default, consuming will start at the beginning of partitions"), `PollFetches`, `Fetches.Errors`: https://pkg.go.dev/github.com/twmb/franz-go/pkg/kgo (v1.22.4 source)
+- `ListStartOffsets`, `ListEndOffsets`: https://pkg.go.dev/github.com/twmb/franz-go/pkg/kadm (v1.20.1 source)
+
 ## 2026-12-05: The contract is tested with shared sample events; no schema registry
 
 **Decision.**
@@ -191,7 +208,7 @@ Newest first. Removed and superseded decisions are in git history.
 - `Web` uses no consumer group. It reads `mail.events` from the earliest offset on every start.
 - Rebuilding another app: `kafka-consumer-groups.sh --reset-offsets --to-earliest --group <app> --topic mail.events --execute`, with the app stopped.
 
-**Clients.** .NET: `Confluent.Kafka` 2.16.0. Go: `github.com/twmb/franz-go` (pure Go, no cgo; not added yet, verify the version when it is).
+**Clients.** .NET: `Confluent.Kafka` 2.16.0. Go: `github.com/twmb/franz-go` v1.22.4 and `github.com/twmb/franz-go/pkg/kadm` v1.20.1 (pure Go, no cgo).
 
 **Configuration.** Apps read `ConnectionStrings__kafka` (bootstrap servers). Aspire injects it in dev; Compose sets it by hand.
 
