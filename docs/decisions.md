@@ -2,6 +2,19 @@
 
 Newest first. Removed and superseded decisions are in git history.
 
+## 2026-12-05: The contract is tested with shared sample events; no schema registry
+
+**Decision.**
+- `contracts/samples/` holds one complete JSON event per type and schema version, named `<EventType>.v<schemaVersion>.json`.
+- `tests/Mothership.Contracts.Tests` deserializes each sample into its C# type, serializes it again and expects identical JSON.
+- The Go tests in `src/Mothership.Web/events` decode each sample, encode it again and expect the same field names. Decoding alone is not enough: `encoding/json` matches names case-insensitively and ignores missing fields.
+- Both suites also decode each sample with an added unknown field.
+- No schema registry.
+
+**Why.** All producers and consumers live in one repository, and one person changes them. A registry adds a container, schema files and serializers in both languages, and becomes a startup dependency of every app. The sample tests catch the same drift at build time.
+
+**Revisit if.** An app moves to another repository, or someone else writes producers.
+
 ## 2026-12-05: The sanitized body travels in MailCollected; no blob store
 
 **Decision.**

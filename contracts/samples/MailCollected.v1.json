@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "eventId": "proton-7-42.collected",
+  "mailId": "proton-7-42",
+  "accountId": "proton",
+  "occurredAt": "2026-11-21T10:00:00+00:00",
+  "recordedAt": "2026-11-21T10:00:01+00:00",
+  "correlationId": "proton-7-42",
+  "causationId": "proton-7-42.collected",
+  "uidValidity": 7,
+  "uid": 42,
+  "subject": "Invoice for November",
+  "from": "billing@example.com",
+  "sentAt": "2026-11-20T08:30:00+01:00",
+  "body": "Your invoice for November is attached. Amount due: 42.00 EUR.",
+  "bodySanitizerVersion": 1,
+  "attachments": {
+    "count": 2,
+    "items": [
+      {
+        "fileName": "invoice.pdf",
+        "contentType": "application/pdf",
+        "sizeBytes": 48213
+      },
+      {
+        "fileName": null,
+        "contentType": "unknown",
+        "sizeBytes": null
+      }
+    ]
+  }
+}

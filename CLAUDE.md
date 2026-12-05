@@ -54,7 +54,8 @@ Mothership should feel like a capable personal assistant, yet be safe because of
 ```
 src/    Mothership.Contracts, Mothership.Collector, Mothership.Summarizer, Mothership.Web,
         Mothership.Notifier, Mothership.AppHost (dev only)
-tests/  one test project per app, plus IntegrationTests and SmokeTests
+tests/  one test project per app, plus Contracts.Tests, IntegrationTests and SmokeTests
+contracts/samples/  one JSON sample per event type and version, read by every language's tests
 dev/    fixtures (.eml, including hostile ones) and seed tooling
 deploy/ hand-written Compose file, kafka-init, per-app *.env.example
 docs/   decisions.md

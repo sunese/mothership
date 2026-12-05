@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "eventId": "proton-7-43.skipped",
+  "mailId": "proton-7-43",
+  "accountId": "proton",
+  "occurredAt": "2026-11-21T10:00:02+00:00",
+  "recordedAt": "2026-11-21T10:00:03+00:00",
+  "correlationId": "proton-7-43",
+  "causationId": "proton-7-43.skipped",
+  "uidValidity": 7,
+  "uid": 43,
+  "reason": "TooLarge",
+  "sizeBytes": 30000000,
+  "maxBytes": 25000000,
+  "subject": null,
+  "from": "friend@example.com",
+  "sentAt": null
+}
