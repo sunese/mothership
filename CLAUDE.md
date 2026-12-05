@@ -127,7 +127,7 @@ Integration tests need Docker (Testcontainers). For the full dev environment, ru
 
 ## Dev environment
 
-The AppHost runs Kafka through Aspire's `AddKafka` without a data volume (every start begins with an empty log) and with Kafka UI (dev-only FOSS exception; its image must never appear in Compose), GreenMail seeded with fixtures, and the apps. Ollama is not started by the AppHost: it runs natively on the developer's machine (Docker on macOS has no GPU access), and the AppHost points the summarizer at `http://localhost:11434` with `qwen3.5:2b` and the decision model `pplx-decider-flash` (Ollama 0.40 or later). Pointing it at another Ollama machine on the local network is a change to `Llm__Endpoint`.
+The AppHost runs Kafka through Aspire's `AddKafka` without a data volume (every start begins with an empty log) and with Kafka UI (dev-only FOSS exception; its image must never appear in Compose), GreenMail seeded with fixtures, and the apps. Ollama is not started by the AppHost: it runs natively on the developer's machine (Docker on macOS has no GPU access), and the AppHost points the summarizer at `http://localhost:11434` with `qwen3.5:9b` and the decision model `pplx-decider-flash` (Ollama 0.40 or later). Pointing it at another Ollama machine on the local network is a change to `Llm__Endpoint`.
 
 ## Style
 

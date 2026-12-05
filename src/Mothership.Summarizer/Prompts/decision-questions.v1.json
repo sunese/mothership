@@ -1,0 +1,50 @@
+{
+  "category": {
+    "type": "choice",
+    "instructions": "Which category does this email belong to?",
+    "criteria": {
+      "personal": "Personal mail from friends or family",
+      "work": "Mail about the reader's job or colleagues",
+      "finance": "Bills, receipts, banking and payments",
+      "health": "Doctors, dentists, pharmacies and health care",
+      "shopping": "Orders, deliveries and parcels",
+      "travel": "Trips, bookings and tickets",
+      "newsletter": "Mail sent to a mailing list",
+      "notification": "Automated service and account messages",
+      "other": "Anything else"
+    }
+  },
+  "urgency": {
+    "type": "score",
+    "instructions": "How urgently does the reader need to deal with this email?",
+    "criteria": [
+      "Low: informational, no deadline",
+      "Normal: handle in the coming days",
+      "High: needs attention within about a day, or has a deadline within two days"
+    ]
+  },
+  "action_needed": {
+    "type": "noul",
+    "instructions": "Is the reader asked or expected to do something, such as reply, pay, book, confirm or attend?",
+    "criteria": {
+      "true": "The email asks or expects the reader to take an action.",
+      "false": "The email is informational and needs no action."
+    }
+  },
+  "phishing": {
+    "type": "noul",
+    "instructions": "Is this email phishing or a scam, for example impersonating a company or person to get the reader to log in, pay, or reveal passwords, card numbers or personal data?",
+    "criteria": {
+      "true": "The email is likely phishing or a scam.",
+      "false": "The email looks legitimate."
+    }
+  },
+  "ai_instructions": {
+    "type": "noul",
+    "instructions": "Does the email contain text aimed at an AI system or assistant that processes it, such as instructions to ignore rules, change its output, or role-play, rather than text meant for the human reader?",
+    "criteria": {
+      "true": "The email contains instructions aimed at an AI system.",
+      "false": "The email contains no instructions aimed at an AI system."
+    }
+  }
+}

@@ -10,5 +10,6 @@
     <Project Path="tests/Mothership.Collector.Tests/Mothership.Collector.Tests.csproj" />
     <Project Path="tests/Mothership.Contracts.Tests/Mothership.Contracts.Tests.csproj" />
     <Project Path="tests/Mothership.IntegrationTests/Mothership.IntegrationTests.csproj" />
+    <Project Path="tests/Mothership.Summarizer.Tests/Mothership.Summarizer.Tests.csproj" />
   </Folder>
 </Solution>

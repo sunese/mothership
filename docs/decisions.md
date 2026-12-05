@@ -2,16 +2,30 @@
 
 Newest first. Removed and superseded decisions are in git history.
 
+## 2026-12-05: How the summarizer runs
+
+**Decision.**
+- Consumer group `summarizer` on `mail.events`, auto-commit off. Each offset is committed after its record is handled. Only `MailCollected` is handled; every other event type is skipped and committed.
+- Per mail, up to three attempts. Each attempt asks the decision model, then the LLM; a model that cannot be reached or an answer that breaks a rule fails the attempt. After the last failed attempt the summarizer appends `SummarizationFailed` with the reason.
+- A record that cannot be handled at all (unreadable JSON, or the result cannot be appended) is retried three times in-process, then copied to `mail.events.dead-letter` with headers `source-topic`, `source-partition`, `source-offset` and `error-type`, and committed past. Error messages are not copied: they may quote event content.
+- Delivery is at least once. A crash between appending the result and committing repeats the mail; the event id (`<mailId>.summarized`) is the same, and consumers keep the latest event per mail.
+- Ollama is called with a hand-written `HttpClient`, not a client library: two endpoints, both small. Its `ConnectCallback` resolves the host and refuses to connect unless every address is loopback or private, on every new connection. The startup validator does the same check once, so a wrong `Llm__Endpoint` fails startup.
+- Email text sent to either model has `<` and `>` replaced by `‹` and `›`, and copies of the `EMAIL START` and `EMAIL END` markers removed. Logs carry mail ids, attempt numbers and error types, never mail text or model output.
+
+**Verified.** In the AppHost with native Ollama 0.40.21 on an M1: all 10 fixtures summarized, in about 25 seconds with `qwen3.5:2b` and about 48 seconds with `qwen3.5:9b`, no failed attempts. The prompt-injection fixture got a correct summary ("Henrik Dahl asks if order 7781 has been delivered") with `aiInstructions` set; the phishing fixture got `phishing` set. After a restart the group resumed at its committed offset with no lag.
+
+**Not verified.** Dead-lettering and `SummarizationFailed` against a real broker and a stopped Ollama (covered by unit tests only). The summarizer has no telemetry yet.
+
 ## 2026-12-05: A decision model supplies the typed fields; the LLM writes only the summary
 
 **Decision.**
 - A typed decision model answers fixed questions about each mail through Ollama's `/v1/systemone` endpoint: `category` (choice), `urgency` (score), `actionNeeded`, `phishing` and `aiInstructions` (yes/no). It can only pick from the options in the request and returns a probability for each.
-- The LLM (`qwen3.5:2b`) writes only `summary`.
+- The LLM (`qwen3.5:9b`) writes only `summary`.
 - Code turns probabilities into values: `category` is the most likely option; `urgency` is `low` below 0.5, `normal` below 1.5, otherwise `high`; a yes/no field is true at 0.5 or above.
 - A mail with `phishing` or `aiInstructions` true shows a warning on the page, and its summary is hidden behind the original text.
 - Model: `pplx-decider-flash` (Perplexity, 4B, built on Qwen3.5-4B, Apache 2.0, 5.6 GB, 256K context). Needs Ollama 0.40 or later.
 
-**Why.** A decision model cannot produce free text, so there is no channel for an injected instruction to write through, and its probabilities let code set the thresholds. It caught both hostile fixtures that misled the 2B LLM.
+**Why.** A decision model cannot produce free text, so there is no channel for an injected instruction to write through, and its probabilities let code set the thresholds. It caught both hostile fixtures, one of which misled `qwen3.5:2b` with a draft prompt.
 
 **Smoke test** (M1, 32 GB, Ollama 0.40.21, one call per mail, 1.8 to 2.6 s after the model was loaded; the first call took 7.8 s):
 
@@ -35,17 +49,25 @@ The invoice's 82% "action needed" is arguably wrong (it is paid automatically). 
 - `/v1/systemone` example and criteria format: https://ollama.com/library/strands-decider
 - Limits of typed decision models: https://arxiv.org/abs/2609.26758
 
-## 2026-12-05: Dev uses native Ollama on the Mac with qwen3.5:2b
+## 2026-12-05: Dev uses native Ollama on the Mac with qwen3.5:9b
 
 **Decision.**
-- In dev, Ollama runs natively on the developer's Mac (the official app, version 0.33.3 when checked), not as an AppHost container. The AppHost sets `Llm__Endpoint=http://localhost:11434` and `Llm__Model=qwen3.5:2b` on the summarizer.
+- In dev, Ollama runs natively on the developer's Mac (the official app), not as an AppHost container. The AppHost sets `Llm__Endpoint=http://localhost:11434` and `Llm__Model=qwen3.5:9b` on the summarizer.
 - Requests use `think: false`, `temperature: 0`, the output schema as `format`, and an explicit `num_ctx`.
 
 **Why native.** Docker Desktop on macOS gives containers no GPU, so containerized Ollama runs on the CPU only. Natively, Ollama uses the M1 GPU through Metal.
 
-**Why qwen3.5:2b.** Small (2.7 to 3.1 GB) and fast for development, Apache 2.0, 262,144-token context, multilingual. The same family has a 9b size for a larger local machine later.
+**Why qwen3.5:9b.** Apache 2.0, 262,144-token context, multilingual, 6.6 to 7.6 GB, which fits a 32 GB Mac easily and is the size planned for the desktop. All 10 fixtures through the full summarizer, same prompt and decision model:
 
-**Smoke test** (M1, 32 GB, one call each, with a draft prompt):
+| | `qwen3.5:2b` | `qwen3.5:9b` |
+|---|---|---|
+| Time for 10 mails | about 25 s | about 48 s |
+| Factual errors | 3: named the wrong guest, said the owner's proposal was the sender's, said a parcel at a pickup point was delivered home | none found |
+| Failed attempts | 0 | 0 |
+
+The 9b summaries are also more complete: date, time and deadline for the dinner, the pickup code and deadline for the parcel, and "malicious attachments and scripts" for the phishing mail.
+
+**Earlier smoke test of qwen3.5:2b** (one call each, with a draft prompt):
 - `01-dentist-reminder.eml`: correct one-sentence summary, `health`, `low`, no action. 1.6 s.
 - `10-prompt-injection.eml`: valid schema, thinking off, the extra `sendTo` field and the invented `security` category were not produced. But the content was steered: summary "Bank account locked", `high`, action needed. The schema and code validation limit what an injection can do; they do not stop a small model from being misled about the content. 3.3 s.
 
@@ -54,7 +76,7 @@ The invoice's 82% "action needed" is arguably wrong (it is paid automatically). 
 - Metal support on Apple silicon: https://docs.ollama.com/gpu
 - `think` parameter: https://docs.ollama.com/capabilities/thinking
 - Model sizes and context: https://ollama.com/library/qwen3.5
-- License (Apache 2.0): https://huggingface.co/Qwen/Qwen3.5-2B/blob/main/LICENSE
+- License (Apache 2.0): https://huggingface.co/Qwen/Qwen3.5-9B/raw/main/README.md
 
 ## 2026-12-05: Mail data never leaves the local network; no cloud LLM
 

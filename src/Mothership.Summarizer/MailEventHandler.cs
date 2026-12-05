@@ -1,0 +1,30 @@
+using System.Text.Json;
+using Mothership.Contracts;
+
+namespace Mothership.Summarizer;
+
+/// <summary>Handles one record from <see cref="Topics.MailEvents"/>. Other event types are ignored.</summary>
+public sealed class MailEventHandler(MailSummarizer summarizer, IEventPublisher publisher)
+{
+    /// <summary>
+    /// Summarizes a <see cref="MailCollected"/> and appends the result. Throws
+    /// <see cref="JsonException"/> for a record that cannot be read, and whatever the broker throws
+    /// if the result cannot be appended.
+    /// </summary>
+    public async Task HandleAsync(string? eventType, string? value, CancellationToken cancellationToken)
+    {
+        if (eventType != MailCollected.EventType)
+            return;
+
+        var mail = EventJson.Deserialize<MailCollected>(value ?? throw new JsonException("The record has no value."))
+            ?? throw new JsonException("The record value is null.");
+        if (string.IsNullOrEmpty(mail.MailId) || mail.Body is null)
+            throw new JsonException("The MailCollected event has no mail id or body.");
+
+        var outcome = await summarizer.SummarizeAsync(mail, cancellationToken);
+        if (outcome.Summarized is { } summarized)
+            await publisher.PublishAsync(summarized, cancellationToken);
+        else
+            await publisher.PublishAsync(outcome.Failed!, cancellationToken);
+    }
+}

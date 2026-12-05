@@ -8,13 +8,15 @@ Ideas and decisions not yet scheduled. Move an item into a phase when it is pick
 
 Decided: C#, Ollama only through `Llm__Endpoint` and `Llm__Model`, no cloud, no fallback, and the output fields (see the 2026-12-05 entries in `docs/decisions.md`).
 
-- [x] Dev model and Ollama: native Ollama on the Mac with `qwen3.5:2b`, wired into the AppHost (see "Dev uses native Ollama on the Mac with qwen3.5:2b").
+- [x] Dev model and Ollama: native Ollama on the Mac with `qwen3.5:9b`, wired into the AppHost (see "Dev uses native Ollama on the Mac with qwen3.5:9b").
 - [x] Injected content: a decision model (`pplx-decider-flash`) supplies the typed fields and flags phishing and AI instructions; flagged mail shows a warning and hides its summary (see "A decision model supplies the typed fields").
-- [ ] Wire `Decision__Model=pplx-decider-flash` into the AppHost when the summarizer reads it.
-- [ ] Build the summarizer: one tool-free LLM call per `MailCollected`, appending `MailSummarized` or `SummarizationFailed` to `mail.events` (see "Security rules" in `CLAUDE.md`). Reject an `Llm__Endpoint` outside the local network at startup, with tests.
-- [ ] Add sample events for both to `contracts/samples/`, with C# and Go tests.
+- [x] Wire `Llm__DecisionModel=pplx-decider-flash` into the AppHost.
+- [x] Build the summarizer, with the local-network guard on every connection (see "How the summarizer runs").
+- [x] Add sample events for both to `contracts/samples/`, with C# and Go tests.
+- [x] Run the `10-prompt-injection.eml` fixture through the real models: valid output, correct summary, `aiInstructions` set.
 - [ ] Teach `Web` both events: show summary, category, urgency and an "action needed" marker on each row, a warning (with the summary hidden) for mail flagged as phishing or containing AI instructions, "Not summarized yet" before a summary exists, and "Summary failed" after `SummarizationFailed`. The original text stays behind "Show original".
-- [ ] Run the `10-prompt-injection.eml` fixture through the real model and check that the output stays within the schema.
+- [ ] Integration tests for the summarizer against a real broker: `SummarizationFailed` with Ollama stopped, and a poison event dead-lettered and committed past.
+- [ ] Telemetry for the summarizer, like the collector's.
 
 ## Small fixes
 

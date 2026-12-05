@@ -48,7 +48,8 @@ else
 var summarizer = builder.AddProject<Projects.Mothership_Summarizer>("summarizer")
     .WithReference(kafka)
     .WithEnvironment("Llm__Endpoint", "http://localhost:11434")
-    .WithEnvironment("Llm__Model", "qwen3.5:2b")
+    .WithEnvironment("Llm__Model", "qwen3.5:9b")
+    .WithEnvironment("Llm__DecisionModel", "pplx-decider-flash")
     .WaitForCompletion(kafkaInit);
 
 var web = builder.AddExecutable("web-templ", "go", "../Mothership.Web",
