@@ -20,6 +20,7 @@ Decided: C#, Ollama only through `Llm__Endpoint` and `Llm__Model`, no fallback, 
 
 ## Small fixes
 
+- [ ] **Model timeout is not settable in Compose.** On a CPU-only machine a model call may exceed the 120 s default of `Llm__TimeoutSeconds`, and the mail ends as `SummarizationFailed`. Pass it through `deploy/compose.yaml` as `OLLAMA_TIMEOUT_SECONDS` and list it in `deploy/.env.example`.
 - [ ] **Dev Kafka image has moved.** Aspire's `AddKafka` now runs `confluentinc/confluent-local:8.4.0`, but `docs/decisions.md` ("Dev-only exception to FOSS: Aspire's AddKafka") says `8.2.0` (Kafka 4.2) and requires Compose to follow Aspire's image. Compose and tests run `apache/kafka:4.2.2`. Check which Kafka version `8.4.0` contains, then either pin the dev image or bump Compose and tests, and update the decision.
 - [x] **Date shifts on rows with attachments.** Date and attachment label are now grouped on the right.
 - [ ] **No favicon.** The browser requests `/favicon.ico` and gets a 404. Add one under `static/` and link it.
