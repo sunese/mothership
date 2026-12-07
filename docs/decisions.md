@@ -6,10 +6,11 @@ Newest first. Removed and superseded decisions are in git history.
 
 **Decision.**
 - In Compose, credentials (for now `Imap__Username` and `Imap__Password`) are file-based Compose secrets, mounted at `/run/secrets/<key>` with `target` set to the key in the double-underscore form.
-- The collector adds `AddKeyPerFile("/run/secrets", optional: true)` (`Microsoft.Extensions.Configuration.KeyPerFile` 11.0.0) after the default sources, so a secret file wins over environment variables and command-line arguments.
+- The collector adds `AddSecretFiles()`, a wrapper around `AddKeyPerFile("/run/secrets", optional: true)` (`Microsoft.Extensions.Configuration.KeyPerFile` 11.0.0) after the default sources, so a secret file wins over environment variables and command-line arguments.
 - The provider is optional: outside a container the directory does not exist and adds nothing, so `dotnet run`, the AppHost and the integration tests are unchanged. A container started without its secrets fails startup in `ImapOptionsValidator`.
-- Secret files are written without a Windows line ending (`printf '%s'`). The provider strips one trailing `\n` only.
-- The container runs as the .NET images' non-root `app` user (UID and GID 1654). Each secret file on the host is owned by 1654 and mode `0400`.
+- Secret files are written without a Windows line ending (`printf '%s'`). The provider strips one trailing `\n` only. `ImapOptionsValidator` rejects `Imap__Username` and `Imap__Password` that start or end with whitespace or control characters.
+- The container runs as the .NET images' non-root `app` user (UID and GID 1654). Each secret file on the host is owned by the container user ID 1654 and mode `0400`. With user-namespace remapping or rootless Docker, the host owner is the remapped user ID instead.
+- `AddSecretFiles` opens every file in the directory first and fails with the file's path if one cannot be read (the provider would otherwise crash with a bare `UnauthorizedAccessException`).
 
 **Why.** Environment variables are visible through `docker inspect` and `/proc/<pid>/environ`, and can end up in logs. A secret file is visible only inside the container it is granted to. Secret files win so that a stray environment variable cannot replace a credential.
 
@@ -17,7 +18,9 @@ Newest first. Removed and superseded decisions are in git history.
 - Compose ignores `uid`, `gid` and `mode` for file-based secrets: it bind-mounts the host file, so the host file's owner and mode apply.
 - The .NET images define the `app` user but do not switch to it. The Dockerfile or Compose file sets it.
 
-**Not verified.** A real Docker run with Compose secrets. The Compose file and Dockerfiles do not exist yet.
+**Verified.** With Docker Compose v5.7.1 and `mcr.microsoft.com/dotnet/runtime:11.0` running as `1654:1654`, a `0400` secret file targeted at `Imap__Password` is read. Without it, startup fails with `Imap__Password is required.` Unit tests cover precedence over an earlier source, a missing directory and an unreadable file.
+
+**Not verified.** Precedence over an environment variable set in the same container. The repo's own Compose file and Dockerfiles, which do not exist yet. Whether `Program.cs` calls `AddSecretFiles`, since the integration tests start the collector without `/run/secrets`.
 
 **Sources.**
 - Key-per-file provider: https://learn.microsoft.com/dotnet/core/extensions/configuration-providers#key-per-file-configuration-provider
