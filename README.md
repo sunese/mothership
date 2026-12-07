@@ -63,6 +63,8 @@ To turn mail on, fill in four values:
 
 If the server does not use port 143, also set `IMAP_PORT`. Everything else has a default. The optional settings are listed, commented out, in `.env.example`.
 
+The first run collects every unread mail in the inbox. To leave out older mail, set `MAIL_SINCE` to a date, for example `2026-12-01`.
+
 `.env` holds your IMAP password. It is ignored by git; do not commit or share it. The password reaches the collector as a file in `/run/secrets`, not as an environment variable.
 
 ### 4. Start

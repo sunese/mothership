@@ -64,6 +64,7 @@ services:
       Imap__UseTls: "true"
       Imap__CertificateFingerprint: ${IMAP_CERTIFICATE_FINGERPRINT:-}
       Imap__PollingIntervalSeconds: ${MAIL_POLLING_INTERVAL_SECONDS:-60}
+      Imap__Since: ${MAIL_SINCE:-}
     # Lets Imap__Host name an IMAP server on the Docker host as host.docker.internal.
     extra_hosts:
       - host.docker.internal:host-gateway
