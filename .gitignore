@@ -104,6 +104,9 @@ go.work.sum
 .air.toml.local
 tmp/
  
+# ---- Git worktrees ----
+.claude/worktrees/
+
 # ---- Misc ----
 *.log
 *.tmp
