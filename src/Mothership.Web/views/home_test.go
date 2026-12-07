@@ -166,30 +166,98 @@ func TestHomeShowsPendingAndFailedSummaries(t *testing.T) {
 	}
 }
 
-func TestHomePollsOnlyUnfinishedSummaries(t *testing.T) {
-	tests := map[string]struct {
-		state   inbox.SummaryState
-		trigger string
-	}{
-		"pending": {inbox.SummaryPending, `hx-trigger="every 5s"`},
-		"running": {inbox.SummaryRunning, `hx-trigger="every 2s"`},
-		"done":    {inbox.SummaryDone, ""},
-		"failed":  {inbox.SummaryFailed, ""},
-	}
-	for name, test := range tests {
-		t.Run(name, func(t *testing.T) {
-			html := renderHome(t, []inbox.Mail{{ID: "mail-7-42", Summary: inbox.Summary{State: test.state}}}, true)
+func TestHomeConnectsToTheStream(t *testing.T) {
+	for _, ready := range []bool{false, true} {
+		html := renderHome(t, nil, ready)
 
-			if test.trigger == "" {
-				if strings.Contains(html, "hx-get") {
-					t.Error("a finished summary is polled")
-				}
-				return
+		for _, want := range []string{`sse-connect="/mail/stream"`, `id="mail-list"`, "htmx-ext-sse.min.js"} {
+			if !strings.Contains(html, want) {
+				t.Errorf("ready %v: rendered HTML does not contain %q", ready, want)
 			}
-			if !strings.Contains(html, `hx-get="/mail/mail-7-42/summary"`) || !strings.Contains(html, test.trigger) {
-				t.Errorf("want polling with %s", test.trigger)
-			}
-		})
+		}
+	}
+}
+
+func TestHomeGivesRowsIDsForUpdates(t *testing.T) {
+	html := renderHome(t, []inbox.Mail{{ID: "mail-7-42", Body: "Text"}}, true)
+
+	for _, want := range []string{`id="mail-mail-7-42"`, `id="summary-mail-7-42"`, `id="original-mail-7-42" hx-preserve="true"`} {
+		if !strings.Contains(html, want) {
+			t.Errorf("rendered HTML does not contain %q", want)
+		}
+	}
+	if strings.Contains(html, "hx-swap-oob") {
+		t.Error("the page itself has out-of-band swaps")
+	}
+}
+
+func renderUpdates(t *testing.T, sent Sent, mails []inbox.Mail) []string {
+	t.Helper()
+	var rendered []string
+	for _, u := range Updates(sent, mails) {
+		var buf bytes.Buffer
+		if err := u.Render(context.Background(), &buf); err != nil {
+			t.Fatal(err)
+		}
+		rendered = append(rendered, buf.String())
+	}
+	return rendered
+}
+
+func TestNewMailsAreInsertedInOrder(t *testing.T) {
+	onPage := inbox.Mail{ID: "mail-7-2", Subject: "Middle"}
+	_, sent := Snapshot([]inbox.Mail{onPage})
+
+	got := renderUpdates(t, sent, []inbox.Mail{
+		{ID: "mail-7-4", Subject: "Newest"},
+		{ID: "mail-7-3", Subject: "Newer"},
+		onPage,
+		{ID: "mail-7-1", Subject: "Oldest"},
+	})
+
+	// Each insert refers to a row that is on the page by the time it is applied.
+	want := []struct{ subject, position string }{
+		{"Oldest", `hx-swap-oob="beforeend:#mail-list"`},
+		{"Newer", `hx-swap-oob="beforebegin:#mail-mail-7-2"`},
+		{"Newest", `hx-swap-oob="beforebegin:#mail-mail-7-3"`},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("%d updates, want %d: %q", len(got), len(want), got)
+	}
+	for i, w := range want {
+		if !strings.Contains(got[i], w.subject) || !strings.Contains(got[i], w.position) {
+			t.Errorf("update %d = %q, want %s at %s", i, got[i], w.subject, w.position)
+		}
+	}
+}
+
+func TestChangedSummaryReplacesOnlyTheSummary(t *testing.T) {
+	m := inbox.Mail{ID: "mail-7-42", Subject: "Invoice", Body: "Original text"}
+	_, sent := Snapshot([]inbox.Mail{m})
+	m.Summary = inbox.Summary{State: inbox.SummaryRunning}
+
+	got := renderUpdates(t, sent, []inbox.Mail{m})
+
+	if len(got) != 1 || !strings.Contains(got[0], `id="summary-mail-7-42" hx-swap-oob="true"`) || !strings.Contains(got[0], "Summarizing") {
+		t.Fatalf("updates = %q, want the summary", got)
+	}
+	if strings.Contains(got[0], "Invoice") || strings.Contains(got[0], "Original text") {
+		t.Error("more than the summary was sent")
+	}
+	if again := renderUpdates(t, sent, []inbox.Mail{m}); len(again) != 0 {
+		t.Errorf("unchanged mail was sent again: %q", again)
+	}
+}
+
+func TestMailCollectedAgainDifferentlyReplacesItsRow(t *testing.T) {
+	m := inbox.Mail{ID: "mail-7-42", Subject: "Invoice"}
+	_, sent := Snapshot([]inbox.Mail{m})
+	m.Subject = "Corrected invoice"
+
+	got := renderUpdates(t, sent, []inbox.Mail{m})
+
+	if len(got) != 1 || !strings.Contains(got[0], `id="mail-mail-7-42" hx-swap-oob="true"`) {
+		t.Errorf("updates = %q, want the row", got)
 	}
 }
 
@@ -201,12 +269,19 @@ func TestHomeShowsSpinnerWhileSummarizing(t *testing.T) {
 	}
 }
 
-func TestHomeKeepsUnexpectedIDsOutOfHtmxAttributes(t *testing.T) {
+func TestUnexpectedIDsStayOutOfAttributes(t *testing.T) {
 	for _, id := range []string{"", "mail", "../../x", "mail-7-42?a=b", `mail-7-42" hx-on="x`, "Mail-7-42"} {
-		html := renderHome(t, []inbox.Mail{{ID: id}}, true)
+		html := renderHome(t, []inbox.Mail{{ID: id, Body: "Text"}}, true)
 
-		if strings.Contains(html, "hx-get") {
-			t.Errorf("%q: used in an htmx attribute", id)
+		if strings.Contains(html, "hx-preserve") || strings.Contains(html, `id="mail-mail`) || strings.Contains(html, "summary-") {
+			t.Errorf("%q: used in an attribute", id)
+		}
+
+		// The mail is still inserted, but nothing refers to it by id.
+		_, sent := Snapshot(nil)
+		got := renderUpdates(t, sent, []inbox.Mail{{ID: "mail-7-2"}, {ID: id}})
+		if len(got) != 2 || !strings.Contains(got[1], `hx-swap-oob="beforeend:#mail-list"`) {
+			t.Errorf("%q: updates = %q", id, got)
 		}
 	}
 }
@@ -214,7 +289,7 @@ func TestHomeKeepsUnexpectedIDsOutOfHtmxAttributes(t *testing.T) {
 func TestHomeShowsNoSummaryStateForSkippedMail(t *testing.T) {
 	html := renderHome(t, []inbox.Mail{{ID: "mail-7-43", Skipped: true, SkipReason: "TooLarge"}}, true)
 
-	if strings.Contains(html, "Queued for summary") || strings.Contains(html, "hx-get") {
+	if strings.Contains(html, "Queued for summary") || strings.Contains(html, "summary-mail-7-43") {
 		t.Error("skipped mail shown as waiting for a summary")
 	}
 }
