@@ -39,26 +39,27 @@ sudo systemctl enable --now proton-bridge-docker.socket
 - C# images build on `mcr.microsoft.com/dotnet/sdk:11.0` and run on `mcr.microsoft.com/dotnet/runtime:11.0` as `USER $APP_UID` (1654).
 - Kafka is not published to the host. Only containers on the Compose network reach it. Topic auto-creation is off.
 - Kafka sets every required property, because setting any `KAFKA_*` variable drops all image defaults. `KAFKA_LOG_DIRS` is `/var/lib/kafka/data` on the `kafka-data` volume (the image default is under `/tmp`).
-- The secrets folder comes from `MOTHERSHIP_SECRETS_DIR`, which has no default. Compose refuses to start without it.
-- Each app reads its settings from `deploy/<app>.env`, copied from `deploy/<app>.env.example`.
+- All settings are in one file, `deploy/.env`, copied from `deploy/.env.example`. Compose reads it for interpolation only. Each service lists its own variables under `environment`, so an app sees only its own settings. There is no `env_file`.
+- Settings that rarely change have defaults in `compose.yaml` (`${VAR:-default}`). `.env` needs only the Bridge username, password and certificate fingerprint. `DOTNET_ENVIRONMENT=Production` and `Imap__UseTls=true` are fixed in `compose.yaml`.
 - The summarizer reaches Ollama on the Docker host as `host.docker.internal` (`extra_hosts: host-gateway`), or at a local-network address. Its local-network check applies either way.
 - `Web` is built in `golang:1.27`. The build runs `go tool templ generate` and the Tailwind standalone CLI v4.3.3, downloaded from the GitHub release and checked against its SHA-256. The binary is static (`CGO_ENABLED=0`) and runs on `gcr.io/distroless/static-debian13:nonroot` (UID 65532, no shell). Its port is published on `MOTHERSHIP_WEB_PORT` (default 8080).
 - The notifier has a Dockerfile but no Compose service until it does something.
 - The AppHost no longer uses `AddDockerComposeEnvironment` or publish-mode parameters, and does not reference `Aspire.Hosting.Docker`.
 
-**Why.** A Dockerfile describes one app and is built and checked on its own. The Compose file is the one picture of the deployment. Splitting it with `include:` would share one namespace for networks, volumes and secrets anyway, and Kafka is shared by every app.
+**Why.** A Dockerfile describes one app and is built and checked on its own. The Compose file is the one picture of the deployment. Splitting it with `include:` would share one namespace for networks, volumes and secrets anyway, and Kafka is shared by every app. One `.env` with defaults means a user fills in three values and runs `docker compose up`.
 
-**Verified.** On Docker Desktop 29.1.3 (arm64) with Compose v2.40.3, using a test-only override that added GreenMail:
+**Verified.** On Docker Desktop 29.1.3 (arm64) with Compose v2.40.3, using a test-only override that added GreenMail, before the switch to one `.env` and environment-sourced secrets:
 - All four images build. The collector and summarizer run as UID 1654, `Web` as 65532.
 - The collector reads both secret files and appends `MailCollected` events.
 - A secret file wins over an invalid `Imap__Password` environment variable in the same container.
 - With `DOTNET_ENVIRONMENT=Production` and `Imap__UseTls=false`, startup fails.
-- Without `MOTHERSHIP_SECRETS_DIR`, `docker compose config` fails.
 - The summarizer, in Production, reached Ollama on the host through `host.docker.internal` and appended `MailSummarized`.
 - `Web` serves the page and the CSS, and answers `POST /` with 405.
 
+After the switch, only `docker compose config` was run against `deploy/compose.yaml`: it fails without `BRIDGE_CERTIFICATE_FINGERPRINT` and does not print secret values. The full stack has not been run again.
+
 **Not verified.**
-- Linux Docker Engine. Docker Desktop's file sharing showed the secret files as owned by 1654 although the host owner was the developer, so on Linux the owner and mode must be checked again. On Linux, `host.docker.internal` resolves to the Docker bridge gateway, and Ollama must listen on it, not only on 127.0.0.1.
+- Linux Docker Engine. On Linux, `host.docker.internal` resolves to the Docker bridge gateway, and Ollama must listen on it, not only on 127.0.0.1.
 - A real Proton Bridge, TLS and the certificate fingerprint.
 - An amd64 build.
 
@@ -84,28 +85,29 @@ sudo systemctl enable --now proton-bridge-docker.socket
 ## 2026-12-07: Credentials are Compose secrets, read with the key-per-file provider
 
 **Decision.**
-- In Compose, credentials (for now `Imap__Username` and `Imap__Password`) are file-based Compose secrets, mounted at `/run/secrets/<key>` with `target` set to the key in the double-underscore form.
+- In Compose, credentials (for now `Imap__Username` and `Imap__Password`) are Compose secrets sourced from variables in `deploy/.env` (`environment:` on the top-level secret), mounted at `/run/secrets/<key>` with `target` set to the key in the double-underscore form, `uid` and `gid` 1654 and `mode` 0400.
 - The collector adds `AddSecretFiles()`, a wrapper around `AddKeyPerFile("/run/secrets", optional: true)` (`Microsoft.Extensions.Configuration.KeyPerFile` 11.0.0) after the default sources, so a secret file wins over environment variables and command-line arguments.
 - The provider is optional: outside a container the directory does not exist and adds nothing, so `dotnet run`, the AppHost and the integration tests are unchanged. A container started without its secrets fails startup in `ImapOptionsValidator`.
-- Secret files are written without a Windows line ending (`printf '%s'`). The provider strips one trailing `\n` only. `ImapOptionsValidator` rejects `Imap__Username` and `Imap__Password` that start or end with whitespace or control characters.
-- The container runs as the .NET images' non-root `app` user (UID and GID 1654). Each secret file on the host is owned by the container user ID 1654 and mode `0400`. With user-namespace remapping or rootless Docker, the host owner is the remapped user ID instead.
+- `ImapOptionsValidator` rejects `Imap__Username` and `Imap__Password` that start or end with whitespace or control characters.
+- The container runs as the .NET images' non-root `app` user (UID and GID 1654).
+- `deploy/.env` is ignored by git. The README tells the user to make it mode `0600`.
 - `AddSecretFiles` opens every file in the directory first and fails with the file's path if one cannot be read (the provider would otherwise crash with a bare `UnauthorizedAccessException`).
 
-**Why.** Environment variables are visible through `docker inspect` and `/proc/<pid>/environ`, and can end up in logs. A secret file is visible only inside the container it is granted to. Secret files win so that a stray environment variable cannot replace a credential.
+**Why.** Environment variables in a container are visible through `docker inspect` and `/proc/<pid>/environ`, are inherited by child processes and can end up in logs and dumps. A secret file is visible only inside the container it is granted to. Secret files win so that a stray environment variable cannot replace a credential. Sourcing the secrets from `.env` instead of host files spares the user creating files with a set owner and mode: Compose ignores `uid`, `gid` and `mode` for file-based secrets, because it bind-mounts the host file.
 
 **Consequences.**
-- Compose ignores `uid`, `gid` and `mode` for file-based secrets: it bind-mounts the host file, so the host file's owner and mode apply.
+- The password is in plain text in `deploy/.env` on the host, inside the clone.
 - The .NET images define the `app` user but do not switch to it. The Dockerfile or Compose file sets it.
 
-**Verified.** With Docker Compose v5.7.1 and `mcr.microsoft.com/dotnet/runtime:11.0` running as `1654:1654`, a `0400` secret file targeted at `Imap__Password` is read. Without it, startup fails with `Imap__Password is required.` Unit tests cover precedence over an earlier source, a missing directory and an unreadable file.
+**Verified.** With Docker Desktop 29.1.3 and a throwaway Compose file using `mcr.microsoft.com/dotnet/runtime:11.0` as `1654:1654`, an environment-sourced secret appears at `/run/secrets/Imap__Password` owned by 1654 with mode `0400`, and the variable is not in the container's environment. If the variable is unset, `docker compose run` refuses to start. Earlier, with file-based secrets and `deploy/compose.yaml`, a secret file won over an invalid `Imap__Password` environment variable in the same container. Unit tests cover precedence over an earlier source, a missing directory and an unreadable file.
 
-**Not verified.** Precedence over an environment variable set in the same container, and whether `Program.cs` calls `AddSecretFiles`, were verified later with `deploy/compose.yaml` (see the entry above).
+**Not verified.** Environment-sourced secrets on Linux Docker Engine.
 
 **Sources.**
 - Key-per-file provider: https://learn.microsoft.com/dotnet/core/extensions/configuration-providers#key-per-file-configuration-provider
 - Provider source at `v11.0.0`: https://github.com/dotnet/aspnetcore/tree/v11.0.0/src/Configuration.KeyPerFile/src
 - Default source order of `Host.CreateApplicationBuilder`: https://learn.microsoft.com/dotnet/core/extensions/generic-host
-- Compose secrets: https://docs.docker.com/compose/how-tos/use-secrets/ and https://docs.docker.com/reference/compose-file/container-spec/#secrets
+- Compose secrets: https://docs.docker.com/compose/how-tos/use-secrets/, https://docs.docker.com/reference/compose-file/secrets/ (`environment` source) and https://docs.docker.com/reference/compose-file/container-spec/#secrets
 - .NET `app` user: https://learn.microsoft.com/dotnet/core/compatibility/containers/8.0/app-user and `APP_UID=1654` in https://github.com/dotnet/dotnet-docker/blob/main/src/runtime-deps/11.0/resolute/amd64/Dockerfile
 
 ## 2026-12-05: Integration tests run the built apps against Testcontainers and a stub Ollama

@@ -1,6 +1,7 @@
 # Mothership deployment. Run from this folder:
-#   MOTHERSHIP_SECRETS_DIR=/etc/mothership/secrets docker compose up -d --build
-# Settings per app are in <app>.env, copied from <app>.env.example.
+#   docker compose up -d --build
+# Settings are in .env, copied from .env.example. Compose reads .env for interpolation only;
+# each service gets only the variables listed under its environment.
 # Compose file reference: https://docs.docker.com/reference/compose-file/
 
 name: mothership
@@ -55,19 +56,32 @@ services:
       context: ..
       dockerfile: src/Mothership.Collector/Dockerfile
     image: mothership-collector
-    env_file: collector.env
     environment:
+      DOTNET_ENVIRONMENT: Production
       ConnectionStrings__kafka: kafka:9092
+      Imap__AccountId: ${MAIL_ACCOUNT_ID:-proton}
+      Imap__Host: ${BRIDGE_HOST:-host.docker.internal}
+      Imap__Port: ${BRIDGE_PORT:-1143}
+      Imap__UseTls: "true"
+      Imap__CertificateFingerprint: ${BRIDGE_CERTIFICATE_FINGERPRINT:?Set BRIDGE_CERTIFICATE_FINGERPRINT in .env}
+      Imap__PollingIntervalSeconds: ${MAIL_POLLING_INTERVAL_SECONDS:-60}
     # Lets Imap__Host name Proton Bridge on the Docker host as host.docker.internal
     # (deploy/systemd/proton-bridge-docker.socket).
     extra_hosts:
       - host.docker.internal:host-gateway
-    # Mounted at /run/secrets/<target>. The host files are owned by UID 1654 with mode 0400.
+    # Files in /run/secrets, not environment variables. uid, gid and mode apply because the
+    # secrets come from environment variables, not from bind-mounted files.
     secrets:
       - source: imap-username
         target: Imap__Username
+        uid: "1654"
+        gid: "1654"
+        mode: 0400
       - source: imap-password
         target: Imap__Password
+        uid: "1654"
+        gid: "1654"
+        mode: 0400
     depends_on:
       kafka-init:
         condition: service_completed_successfully
@@ -78,9 +92,12 @@ services:
       context: ..
       dockerfile: src/Mothership.Summarizer/Dockerfile
     image: mothership-summarizer
-    env_file: summarizer.env
     environment:
+      DOTNET_ENVIRONMENT: Production
       ConnectionStrings__kafka: kafka:9092
+      Llm__Endpoint: ${OLLAMA_ENDPOINT:-http://host.docker.internal:11434}
+      Llm__Model: ${OLLAMA_MODEL:-qwen3.5:9b}
+      Llm__DecisionModel: ${OLLAMA_DECISION_MODEL:-pplx-decider-flash}
     # Lets Llm__Endpoint name Ollama on the Docker host as host.docker.internal.
     extra_hosts:
       - host.docker.internal:host-gateway
@@ -93,7 +110,6 @@ services:
     build:
       context: ../src/Mothership.Web
     image: mothership-web
-    env_file: web.env
     environment:
       ADDR: 0.0.0.0:8080
       ConnectionStrings__kafka: kafka:9092
@@ -107,11 +123,14 @@ services:
   # The notifier has an image (src/Mothership.Notifier/Dockerfile) but no service yet:
   # it does nothing until its phase is built.
 
+# Sourced from .env. If a variable is unset, Compose does not start the collector. If it is
+# empty, the collector fails its startup check.
+# https://docs.docker.com/reference/compose-file/secrets/
 secrets:
   imap-username:
-    file: ${MOTHERSHIP_SECRETS_DIR:?Set MOTHERSHIP_SECRETS_DIR to the folder that holds the secret files}/Imap__Username
+    environment: BRIDGE_USERNAME
   imap-password:
-    file: ${MOTHERSHIP_SECRETS_DIR:?Set MOTHERSHIP_SECRETS_DIR to the folder that holds the secret files}/Imap__Password
+    environment: BRIDGE_PASSWORD
 
 volumes:
   kafka-data:
