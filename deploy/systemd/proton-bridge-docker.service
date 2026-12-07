@@ -1,0 +1,14 @@
+# Forwards connections from proton-bridge-docker.socket to Proton Bridge's IMAP port on loopback.
+# Started by the socket, never on its own. Bytes are copied unchanged, so TLS is end to end.
+# https://www.freedesktop.org/software/systemd/man/latest/systemd-socket-proxyd.html
+
+[Unit]
+Description=Proton Bridge IMAP proxy for Docker containers
+Requires=proton-bridge.service proton-bridge-docker.socket
+After=proton-bridge.service proton-bridge-docker.socket
+
+[Service]
+Type=notify
+# Bridge's IMAP port, as shown by `info` in proton-bridge --cli.
+ExecStart=/usr/lib/systemd/systemd-socket-proxyd 127.0.0.1:1143
+DynamicUser=yes

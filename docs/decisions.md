@@ -2,6 +2,35 @@
 
 Newest first. Removed and superseded decisions are in git history.
 
+## 2026-12-07: The collector reaches Proton Bridge through a systemd socket proxy
+
+**Decision.**
+- Proton Bridge runs on the server as a systemd service and listens on `127.0.0.1` only, unpatched.
+- `deploy/systemd/proton-bridge-docker.socket` listens on the `docker0` address (`172.17.0.1:1143`). On the first connection it starts `proton-bridge-docker.service`, which runs `systemd-socket-proxyd 127.0.0.1:1143` as a dynamic unprivileged user and copies bytes both ways.
+- The collector resolves `host.docker.internal` to the `docker0` address through `extra_hosts: host-gateway`, and uses `Imap__Host=host.docker.internal`.
+- STARTTLS runs end to end between the collector and Bridge. The collector checks only the pinned certificate fingerprint, not the host name.
+
+**Why.** It is the smallest setup that keeps Bridge unpatched and its SMTP port on loopback. Patching Bridge to listen on `0.0.0.0` would expose IMAP and SMTP to the LAN. Host networking for the collector would need a host-reachable Kafka listener and give the collector the host's whole network.
+
+**Consequences.**
+- Every container on the host can reach `172.17.0.1:1143`, not only the collector. The Bridge password is the gate: it is only in the collector's secret file, and anyone who can read that file can already reach Bridge on loopback.
+- `172.17.0.1` is not bound to `docker0` alone (Linux accepts packets for a local address on any interface). The host firewall drops inbound LAN traffic except the ports the server serves.
+- If containers that are not ours ever run on this host, give the collector a dedicated network and restrict the socket to it (`BindToDevice=`, `IPAddressAllow=`).
+
+**Install on the server.**
+```
+sudo cp deploy/systemd/proton-bridge-docker.* /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now proton-bridge-docker.socket
+```
+
+**Not verified.** None of this has run on the server: the `docker0` address, Bridge's actual IMAP port, the path `/usr/lib/systemd/systemd-socket-proxyd` on the server's distribution, and the firewall.
+
+**Sources.**
+- https://www.freedesktop.org/software/systemd/man/latest/systemd-socket-proxyd.html
+- https://www.freedesktop.org/software/systemd/man/latest/systemd.socket.html
+- `host-gateway`: https://docs.docker.com/reference/compose-file/services/#extra_hosts
+
 ## 2026-12-07: One Dockerfile per app, one hand-written Compose file
 
 **Decision.**
