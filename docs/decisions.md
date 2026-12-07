@@ -2,7 +2,21 @@
 
 Newest first. Removed and superseded decisions are in git history.
 
-## 2026-12-07: The collector reaches Proton Bridge through a systemd socket proxy
+## 2026-12-07: The deployment works with any IMAP server that supports STARTTLS
+
+**Decision.**
+- `deploy/.env` names a generic IMAP server: `IMAP_HOST`, `IMAP_USERNAME`, `IMAP_PASSWORD` and `IMAP_CERTIFICATE_FINGERPRINT` are required. `IMAP_PORT` defaults to 143, `MAIL_ACCOUNT_ID` to `mail`.
+- Proton Mail Bridge and its socket proxy (next entry) are an optional setup, described as a tip in `README.md`.
+
+**Why.** The collector only needs IMAP with STARTTLS and a pinned certificate. Nothing in it depends on Bridge.
+
+**Consequences.**
+- The collector supports STARTTLS only, not implicit TLS (port 993).
+- The collector does not check that `Imap__Host` is on the local network. The README asks for a server on the local network.
+
+## 2026-12-07: Proton Bridge is reached through a systemd socket proxy
+
+Applies only when the IMAP server is Proton Mail Bridge on the Docker host.
 
 **Decision.**
 - Proton Bridge runs on the server as a systemd service and listens on `127.0.0.1` only, unpatched.
@@ -40,7 +54,7 @@ sudo systemctl enable --now proton-bridge-docker.socket
 - Kafka is not published to the host. Only containers on the Compose network reach it. Topic auto-creation is off.
 - Kafka sets every required property, because setting any `KAFKA_*` variable drops all image defaults. `KAFKA_LOG_DIRS` is `/var/lib/kafka/data` on the `kafka-data` volume (the image default is under `/tmp`).
 - All settings are in one file, `deploy/.env`, copied from `deploy/.env.example`. Compose reads it for interpolation only. Each service lists its own variables under `environment`, so an app sees only its own settings. There is no `env_file`.
-- Settings that rarely change have defaults in `compose.yaml` (`${VAR:-default}`). `.env` needs only the Bridge username, password and certificate fingerprint. `DOTNET_ENVIRONMENT=Production` and `Imap__UseTls=true` are fixed in `compose.yaml`.
+- Settings that rarely change have defaults in `compose.yaml` (`${VAR:-default}`). `.env` needs only the IMAP host, username, password and certificate fingerprint. `DOTNET_ENVIRONMENT=Production` and `Imap__UseTls=true` are fixed in `compose.yaml`.
 - The summarizer reaches Ollama on the Docker host as `host.docker.internal` (`extra_hosts: host-gateway`), or at a local-network address. Its local-network check applies either way.
 - `Web` is built in `golang:1.27`. The build runs `go tool templ generate` and the Tailwind standalone CLI v4.3.3, downloaded from the GitHub release and checked against its SHA-256. The binary is static (`CGO_ENABLED=0`) and runs on `gcr.io/distroless/static-debian13:nonroot` (UID 65532, no shell). Its port is published on `MOTHERSHIP_WEB_PORT` (default 8080).
 - The notifier has a Dockerfile but no Compose service until it does something.
@@ -56,11 +70,11 @@ sudo systemctl enable --now proton-bridge-docker.socket
 - The summarizer, in Production, reached Ollama on the host through `host.docker.internal` and appended `MailSummarized`.
 - `Web` serves the page and the CSS, and answers `POST /` with 405.
 
-After the switch, only `docker compose config` was run against `deploy/compose.yaml`: it fails without `BRIDGE_CERTIFICATE_FINGERPRINT` and does not print secret values. The full stack has not been run again.
+After the switch, only `docker compose config` was run against `deploy/compose.yaml`: it fails without the certificate fingerprint and does not print secret values. The full stack has not been run again.
 
 **Not verified.**
 - Linux Docker Engine. On Linux, `host.docker.internal` resolves to the Docker bridge gateway, and Ollama must listen on it, not only on 127.0.0.1.
-- A real Proton Bridge, TLS and the certificate fingerprint.
+- A real IMAP server, TLS and the certificate fingerprint.
 - An amd64 build.
 
 **Sources.**
