@@ -38,7 +38,7 @@ Mothership should feel like a capable personal assistant, yet be safe because of
 - Apache Kafka 4.2 (KRaft, single node, official `apache/kafka` image in Compose and tests) is the append-only log. Apps read the bootstrap servers from `ConnectionStrings__kafka`. Apps are separate processes and share nothing but topic names, header names and event contracts, so an app in any language can join.
 - Apps:
   - `Collector` (publisher): read-only IMAP, sanitizes the body, appends events.
-  - `Summarizer` (consumer and publisher): one tool-free LLM call per mail, appends `MailSummarized` or `SummarizationFailed`.
+  - `Summarizer` (consumer and publisher): one tool-free LLM call per mail, appends `SummarizationStarted`, then `MailSummarized` or `SummarizationFailed`.
   - `Web` (consumer, Go): builds the read model in memory and serves the overview page with templ and htmx. GET endpoints only.
   - `Notifier` (optional, last phase, consumer): notifications delivered within the local network only.
 - Each source has its own collector app, credentials, topics (`<source>.events`, `<source>.collector-state`, `<source>.events.dead-letter`) and event types. Mail is the only source so far, so everything below describes mail.

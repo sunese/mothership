@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "eventId": "mail-7-42.summarization-started",
+  "mailId": "mail-7-42",
+  "accountId": "mail",
+  "occurredAt": "2026-11-21T10:00:00+00:00",
+  "recordedAt": "2026-11-21T10:00:00+00:00",
+  "correlationId": "mail-7-42",
+  "causationId": "mail-7-42.collected",
+  "model": "qwen3.5:9b",
+  "decisionModel": "pplx-decider-flash",
+  "promptVersion": 1
+}

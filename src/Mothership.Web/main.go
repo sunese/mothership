@@ -33,7 +33,7 @@ const contentSecurityPolicy = "default-src 'none'; script-src 'self'; style-src 
 // mailSource is the mail read model and the feed that fills it.
 type mailSource struct {
 	inbox *inbox.Inbox
-	feed  *feed.Feed
+	feed  interface{ Ready() bool }
 }
 
 func main() {
@@ -105,7 +105,27 @@ func newHandler(mail *mailSource) http.Handler {
 		render(w, r, views.Home(mailSection))
 	})
 
+	if mail != nil {
+		mux.HandleFunc("GET /mail/{id}/summary", mail.summary)
+	}
+
 	return secured(mux)
+}
+
+// summary serves one mail's summary fragment, which the page polls. htmx leaves
+// the page as it is on an error status and asks again.
+func (s *mailSource) summary(w http.ResponseWriter, r *http.Request) {
+	if !s.feed.Ready() {
+		http.Error(w, "loading mail", http.StatusServiceUnavailable)
+		return
+	}
+	m, ok := s.inbox.Mail(r.PathValue("id"))
+	if !ok || m.Skipped {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	render(w, r, views.MailSummary(m))
 }
 
 // secured sets the security headers on every response.

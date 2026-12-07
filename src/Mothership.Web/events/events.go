@@ -15,10 +15,11 @@ const (
 
 // Values of the event-type header.
 const (
-	MailCollectedType       = "MailCollected"
-	MailSkippedType         = "MailSkipped"
-	MailSummarizedType      = "MailSummarized"
-	SummarizationFailedType = "SummarizationFailed"
+	MailCollectedType        = "MailCollected"
+	MailSkippedType          = "MailSkipped"
+	SummarizationStartedType = "SummarizationStarted"
+	MailSummarizedType       = "MailSummarized"
+	SummarizationFailedType  = "SummarizationFailed"
 )
 
 // MailCollected is appended when a mail was read from the inbox.
@@ -74,6 +75,22 @@ type MailSkipped struct {
 	Subject       *string    `json:"subject"`
 	From          *string    `json:"from"`
 	SentAt        *time.Time `json:"sentAt"`
+}
+
+// SummarizationStarted is appended when the summarizer begins on a collected
+// mail.
+type SummarizationStarted struct {
+	SchemaVersion int       `json:"schemaVersion"`
+	EventID       string    `json:"eventId"`
+	MailID        string    `json:"mailId"`
+	AccountID     string    `json:"accountId"`
+	OccurredAt    time.Time `json:"occurredAt"`
+	RecordedAt    time.Time `json:"recordedAt"`
+	CorrelationID string    `json:"correlationId"`
+	CausationID   string    `json:"causationId"`
+	Model         string    `json:"model"`
+	DecisionModel string    `json:"decisionModel"`
+	PromptVersion int       `json:"promptVersion"`
 }
 
 // MailSummarized is appended when a collected mail was summarized and

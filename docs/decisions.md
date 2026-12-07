@@ -2,6 +2,30 @@
 
 Newest first. Removed and superseded decisions are in git history.
 
+## 2026-12-07: The page shows when a mail is being summarized
+
+**Decision.**
+- The summarizer appends `SummarizationStarted` (event id `<mailId>.summarization-started`) to `mail.events` before it calls a model.
+- `Web` shows "Queued for summary" for a mail without summary events, a spinner after `SummarizationStarted`, then the result. A mail that already has a summary keeps it if summarizing starts again.
+- Each unfinished mail's summary polls `GET /mail/{id}/summary` with htmx (`every 5s` while queued, `every 2s` while summarizing) and is replaced by the answer. A finished one has no trigger, so polling stops. The rest of the row is not replaced, so an open "Show original" stays open. New mails appear on reload.
+- The mail id is the only value from an event in an `hx-*` attribute. It is built by the collector from the configured account label and IMAP numbers. `Web` leaves the attribute out if the id does not match `^[a-z0-9]+-[0-9]+-[0-9]+$`.
+
+**Why.** Without a start event the page cannot tell a queued mail from one being summarized. Polling needs only the vendored htmx.
+
+**Not chosen.**
+- Streaming the model's tokens: it would show text before `SummaryRules` has checked it, and needs a transport from the summarizer to `Web`, server-sent events and a second script.
+- Server-sent events for status: the htmx SSE extension is a second script, and polling is enough for one user.
+
+**Consequences.**
+- One more permanent event per summarized mail.
+- If the summarizer stops mid-mail, the spinner stays until the mail is handled again. If the mail is dead-lettered after the start event, it stays for good.
+- A page with many queued mails sends one request per mail every 5 seconds.
+
+**Revisit if.** The request rate is noticeable with a large backlog.
+
+**Sources.**
+- htmx polling: https://htmx.org/docs/#polling
+
 ## 2026-12-07: Web sends a content security policy
 
 **Decision.**

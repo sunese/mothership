@@ -10,9 +10,9 @@ namespace Mothership.Summarizer;
 public sealed class MailEventHandler(MailSummarizer summarizer, IEventPublisher publisher)
 {
     /// <summary>
-    /// Summarizes a <see cref="MailCollected"/> and appends the result. Throws
-    /// <see cref="JsonException"/> for a record that cannot be read, and whatever the broker throws
-    /// if the result cannot be appended.
+    /// Appends <see cref="SummarizationStarted"/> for a <see cref="MailCollected"/>, summarizes it and
+    /// appends the result. Throws <see cref="JsonException"/> for a record that cannot be read, and
+    /// whatever the broker throws if an event cannot be appended.
     /// </summary>
     public async Task HandleAsync(string? eventType, string? value, CancellationToken cancellationToken)
     {
@@ -24,6 +24,7 @@ public sealed class MailEventHandler(MailSummarizer summarizer, IEventPublisher 
         if (string.IsNullOrEmpty(mail.MailId) || mail.Body is null)
             throw new JsonException("The MailCollected event has no mail id or body.");
 
+        await publisher.PublishAsync(summarizer.Started(mail), cancellationToken);
         var outcome = await summarizer.SummarizeAsync(mail, cancellationToken);
         if (outcome.Summarized is { } summarized)
             await publisher.PublishAsync(summarized, cancellationToken);

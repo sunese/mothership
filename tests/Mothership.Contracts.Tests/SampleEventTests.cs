@@ -48,6 +48,26 @@ public class SampleEventTests
     }
 
     [Fact]
+    public void SummarizationStarted_sample_round_trips_unchanged()
+    {
+        var json = Sample(SummarizationStarted.EventType, SummarizationStarted.CurrentSchemaVersion);
+
+        var @event = EventJson.Deserialize<SummarizationStarted>(json)!;
+
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(json), JsonNode.Parse(EventJson.Serialize(@event))));
+    }
+
+    [Fact]
+    public void SummarizationStarted_sample_ignores_unknown_fields()
+    {
+        var json = Sample(SummarizationStarted.EventType, SummarizationStarted.CurrentSchemaVersion);
+
+        var @event = EventJson.Deserialize<SummarizationStarted>(WithUnknownField(json).ToJsonString())!;
+
+        Assert.Equal("mail-7-42", @event.MailId);
+    }
+
+    [Fact]
     public void SummarizationFailed_sample_round_trips_unchanged()
     {
         var json = Sample(SummarizationFailed.EventType, SummarizationFailed.CurrentSchemaVersion);

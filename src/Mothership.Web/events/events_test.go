@@ -96,6 +96,21 @@ func TestMailSummarizedSampleHasSameFieldNames(t *testing.T) {
 	assertSameFieldNames(t, readSample(t, "MailSummarized.v1.json"), &MailSummarized{})
 }
 
+func TestSummarizationStartedSampleHasSameFieldNames(t *testing.T) {
+	assertSameFieldNames(t, readSample(t, "SummarizationStarted.v1.json"), &SummarizationStarted{})
+}
+
+func TestSummarizationStartedSampleDecodes(t *testing.T) {
+	var e SummarizationStarted
+	if err := json.Unmarshal(withUnknownField(t, readSample(t, "SummarizationStarted.v1.json")), &e); err != nil {
+		t.Fatal(err)
+	}
+
+	if e.MailID != "mail-7-42" || e.EventID != "mail-7-42.summarization-started" {
+		t.Errorf("ids = %q, %q", e.MailID, e.EventID)
+	}
+}
+
 func TestSummarizationFailedSampleHasSameFieldNames(t *testing.T) {
 	assertSameFieldNames(t, readSample(t, "SummarizationFailed.v1.json"), &SummarizationFailed{})
 }

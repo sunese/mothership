@@ -5,6 +5,9 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"mothership/web/events"
+	"mothership/web/inbox"
 )
 
 func TestEnabled(t *testing.T) {
@@ -62,6 +65,52 @@ func TestOnlyGetAndHeadAreServed(t *testing.T) {
 		if rec.Code != want {
 			t.Errorf("%s: status %d, want %d", method, rec.Code, want)
 		}
+	}
+}
+
+type readiness bool
+
+func (r readiness) Ready() bool { return bool(r) }
+
+func TestSummaryFragment(t *testing.T) {
+	in := inbox.New()
+	for eventType, value := range map[string]string{
+		events.MailCollectedType:  `{"mailId":"mail-7-42","subject":"Invoice","body":"Original text"}`,
+		events.MailSummarizedType: `{"mailId":"mail-7-42","summary":"<b>Pay</b> the invoice."}`,
+		events.MailSkippedType:    `{"mailId":"mail-7-43"}`,
+	} {
+		if err := in.Apply(eventType, []byte(value)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	get := func(ready bool, path string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		handler := newHandler(&mailSource{inbox: in, feed: readiness(ready)})
+		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		return rec
+	}
+
+	rec := get(true, "/mail/mail-7-42/summary")
+	body := rec.Body.String()
+	if rec.Code != http.StatusOK || !strings.Contains(body, "&lt;b&gt;Pay&lt;/b&gt; the invoice.") {
+		t.Errorf("status %d, body %q; want the escaped summary", rec.Code, body)
+	}
+	for _, unwanted := range []string{"<html", "Invoice", "Original text", "hx-"} {
+		if strings.Contains(body, unwanted) {
+			t.Errorf("fragment contains %q", unwanted)
+		}
+	}
+
+	for path, want := range map[string]int{
+		"/mail/mail-7-43/summary": http.StatusNotFound,
+		"/mail/mail-7-99/summary": http.StatusNotFound,
+	} {
+		if got := get(true, path).Code; got != want {
+			t.Errorf("%s: status %d, want %d", path, got, want)
+		}
+	}
+	if got := get(false, "/mail/mail-7-42/summary").Code; got != http.StatusServiceUnavailable {
+		t.Errorf("while replaying: status %d, want 503", got)
 	}
 }
 

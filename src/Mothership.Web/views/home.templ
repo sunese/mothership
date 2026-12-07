@@ -85,7 +85,7 @@ templ mailList(mails []inbox.Mail) {
 				if m.Skipped {
 					<p class="mt-1 text-sm text-amber-700">{ skipText(m) }</p>
 				} else {
-					@summary(m.Summary)
+					@MailSummary(m)
 				}
 				if m.Body != "" {
 					<details class="mt-2">
@@ -98,12 +98,31 @@ templ mailList(mails []inbox.Mail) {
 	</ul>
 }
 
-// summary shows the summarizer's result. A flagged mail gets a warning instead
-// of its summary, which may have been steered by the mail.
+// MailSummary is the part of a mail's row that changes while it is summarized.
+// Until there is a result, htmx replaces it with a fresh copy at intervals.
+templ MailSummary(m inbox.Mail) {
+	if url, trigger, ok := summaryPoll(m); ok {
+		<div hx-get={ url } hx-trigger={ trigger } hx-swap="outerHTML">
+			@summary(m.Summary)
+		</div>
+	} else {
+		<div>
+			@summary(m.Summary)
+		</div>
+	}
+}
+
+// summary shows the summarizer's progress or result. A flagged mail gets a
+// warning instead of its summary, which may have been steered by the mail.
 templ summary(s inbox.Summary) {
 	switch s.State {
 		case inbox.SummaryPending:
-			<p class="mt-2 text-sm text-slate-400 italic">Not summarized yet</p>
+			<p class="mt-2 text-sm text-slate-400 italic">Queued for summary</p>
+		case inbox.SummaryRunning:
+			<p class="mt-2 flex items-center gap-2 text-sm text-slate-500" role="status">
+				<span class="size-3.5 animate-spin rounded-full border-2 border-slate-300 border-t-indigo-600 motion-reduce:animate-none" aria-hidden="true"></span>
+				Summarizing
+			</p>
 		case inbox.SummaryFailed:
 			<p class="mt-2 text-sm text-slate-500">Summary failed</p>
 		case inbox.SummaryDone:
