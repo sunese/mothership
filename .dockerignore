@@ -1,0 +1,22 @@
+# Build context for the C# Dockerfiles is the repository root.
+**/bin/
+**/obj/
+**/TestResults/
+**/aspire-output/
+**/.aspire/
+**/*.env
+**/.env
+**/.env.*
+**/secrets/
+**/node_modules/
+.git/
+.github/
+.claude/
+.agents/
+.vs/
+.vscode/
+.idea/
+dev/
+docs/
+tests/
+deploy/

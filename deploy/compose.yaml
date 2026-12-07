@@ -1,0 +1,79 @@
+# Mothership deployment. Run from this folder:
+#   MOTHERSHIP_SECRETS_DIR=/etc/mothership/secrets docker compose up -d --build
+# Settings per app are in <app>.env, copied from <app>.env.example.
+# Compose file reference: https://docs.docker.com/reference/compose-file/
+
+name: mothership
+
+services:
+  # Single-node KRaft broker and controller. Setting any KAFKA_* variable drops all image
+  # defaults, so every required property is listed.
+  # https://github.com/apache/kafka/blob/trunk/docker/examples/README.md
+  kafka:
+    image: apache/kafka:4.2.2
+    environment:
+      CLUSTER_ID: fupb8n0-TBuzD-PRrSxPxw
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-broker-api-versions.sh", "--bootstrap-server", "localhost:9092"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+
+  kafka-init:
+    image: apache/kafka:4.2.2
+    entrypoint: ["/bin/bash", "/kafka-init/create-topics.sh"]
+    environment:
+      ConnectionStrings__kafka: kafka:9092
+    volumes:
+      - ./kafka-init:/kafka-init:ro
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+  collector:
+    build:
+      context: ..
+      dockerfile: src/Mothership.Collector/Dockerfile
+    image: mothership-collector
+    env_file: collector.env
+    environment:
+      ConnectionStrings__kafka: kafka:9092
+    # Mounted at /run/secrets/<target>. The host files are owned by UID 1654 with mode 0400.
+    secrets:
+      - source: imap-username
+        target: Imap__Username
+      - source: imap-password
+        target: Imap__Password
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+secrets:
+  imap-username:
+    file: ${MOTHERSHIP_SECRETS_DIR:?Set MOTHERSHIP_SECRETS_DIR to the folder that holds the secret files}/Imap__Username
+  imap-password:
+    file: ${MOTHERSHIP_SECRETS_DIR:?Set MOTHERSHIP_SECRETS_DIR to the folder that holds the secret files}/Imap__Password
+
+volumes:
+  kafka-data:
