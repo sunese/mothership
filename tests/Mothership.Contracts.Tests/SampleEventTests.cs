@@ -65,7 +65,7 @@ public class SampleEventTests
 
         var @event = EventJson.Deserialize<MailSummarized>(WithUnknownField(json).ToJsonString())!;
 
-        Assert.Equal("proton-7-42", @event.MailId);
+        Assert.Equal("mail-7-42", @event.MailId);
     }
 
     [Fact]
@@ -75,7 +75,7 @@ public class SampleEventTests
 
         var @event = EventJson.Deserialize<SummarizationFailed>(WithUnknownField(json).ToJsonString())!;
 
-        Assert.Equal("proton-7-43", @event.MailId);
+        Assert.Equal("mail-7-43", @event.MailId);
     }
 
     [Fact]
@@ -85,7 +85,7 @@ public class SampleEventTests
 
         var @event = EventJson.Deserialize<MailCollected>(WithUnknownField(json).ToJsonString())!;
 
-        Assert.Equal("proton-7-42", @event.MailId);
+        Assert.Equal("mail-7-42", @event.MailId);
     }
 
     [Fact]
@@ -95,6 +95,6 @@ public class SampleEventTests
 
         var @event = EventJson.Deserialize<MailSkipped>(WithUnknownField(json).ToJsonString())!;
 
-        Assert.Equal("proton-7-43", @event.MailId);
+        Assert.Equal("mail-7-43", @event.MailId);
     }
 }

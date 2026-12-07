@@ -9,7 +9,7 @@ namespace Mothership.Collector.Tests.Events;
 
 public class MailEventFactoryTests
 {
-    private const string AccountId = "proton";
+    private const string AccountId = "mail";
     private static readonly DateTimeOffset OccurredAt = new(2026, 11, 21, 10, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset RecordedAt = OccurredAt.AddMilliseconds(5);
 
@@ -33,7 +33,7 @@ public class MailEventFactoryTests
 
     [Fact]
     public void Mail_id_is_derived_from_account_uid_validity_and_uid() =>
-        Assert.Equal("proton-7-42", MailEventFactory.MailId(AccountId, 7, 42));
+        Assert.Equal("mail-7-42", MailEventFactory.MailId(AccountId, 7, 42));
 
     [Fact]
     public void Mail_id_differs_per_account_and_uid_validity()
@@ -48,7 +48,7 @@ public class MailEventFactoryTests
         var first = MailEventFactory.Collected(AccountId, SampleEmail(), OccurredAt, RecordedAt);
         var second = MailEventFactory.Collected(AccountId, SampleEmail(), OccurredAt.AddHours(1), RecordedAt.AddHours(1));
 
-        Assert.Equal("proton-7-42.collected", first.EventId);
+        Assert.Equal("mail-7-42.collected", first.EventId);
         Assert.Equal(first.EventId, second.EventId);
     }
 
@@ -58,9 +58,9 @@ public class MailEventFactoryTests
         var @event = MailEventFactory.Collected(AccountId, SampleEmail(), OccurredAt, RecordedAt);
 
         Assert.Equal(MailCollected.CurrentSchemaVersion, @event.SchemaVersion);
-        Assert.Equal("proton-7-42", @event.MailId);
+        Assert.Equal("mail-7-42", @event.MailId);
         Assert.Equal(AccountId, @event.AccountId);
-        Assert.Equal("proton-7-42", @event.CorrelationId);
+        Assert.Equal("mail-7-42", @event.CorrelationId);
         Assert.Equal(@event.EventId, @event.CausationId);
         Assert.Equal(OccurredAt, @event.OccurredAt);
         Assert.Equal(RecordedAt, @event.RecordedAt);
@@ -77,8 +77,8 @@ public class MailEventFactoryTests
     {
         var @event = MailEventFactory.Skipped(AccountId, SampleSkipped(), 25_000_000, OccurredAt, RecordedAt);
 
-        Assert.Equal("proton-7-43.skipped", @event.EventId);
-        Assert.Equal("proton-7-43", @event.MailId);
+        Assert.Equal("mail-7-43.skipped", @event.EventId);
+        Assert.Equal("mail-7-43", @event.MailId);
         Assert.Equal(@event.EventId, @event.CausationId);
         Assert.Equal(MailSkipReason.TooLarge, @event.Reason);
         Assert.Equal(30_000_000, @event.SizeBytes);
@@ -93,7 +93,7 @@ public class MailEventFactoryTests
     {
         var json = JsonNode.Parse(EventJson.Serialize(MailEventFactory.Collected(AccountId, SampleEmail(), OccurredAt, RecordedAt)))!;
 
-        Assert.Equal("proton-7-42", (string?)json["mailId"]);
+        Assert.Equal("mail-7-42", (string?)json["mailId"]);
         Assert.Equal("body", (string?)json["body"]);
         Assert.Equal("a.pdf", (string?)json["attachments"]!["items"]![0]!["fileName"]);
     }

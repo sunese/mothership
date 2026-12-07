@@ -198,27 +198,27 @@ public sealed class CollectorTests(KafkaFixture kafka) : IClassFixture<KafkaFixt
     [Fact]
     public async Task Completes_STARTTLS_with_the_pinned_certificate()
     {
-        await using var bridge = new StartTlsImapServer();
-        await using var collector = StartCollector("127.0.0.1", bridge.Port, new Dictionary<string, string>
+        await using var imapServer = new StartTlsImapServer();
+        await using var collector = StartCollector("127.0.0.1", imapServer.Port, new Dictionary<string, string>
         {
             ["Imap__UseTls"] = "true",
-            ["Imap__CertificateFingerprint"] = bridge.Fingerprint,
+            ["Imap__CertificateFingerprint"] = imapServer.Fingerprint,
         });
 
-        Assert.True(await bridge.Handshake.WaitAsync(Eventually.DefaultTimeout, TestContext.Current.CancellationToken));
+        Assert.True(await imapServer.Handshake.WaitAsync(Eventually.DefaultTimeout, TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public async Task Refuses_a_certificate_that_does_not_match_the_pin()
     {
-        await using var bridge = new StartTlsImapServer();
-        await using var collector = StartCollector("127.0.0.1", bridge.Port, new Dictionary<string, string>
+        await using var imapServer = new StartTlsImapServer();
+        await using var collector = StartCollector("127.0.0.1", imapServer.Port, new Dictionary<string, string>
         {
             ["Imap__UseTls"] = "true",
             ["Imap__CertificateFingerprint"] = new string('A', 64),
         });
 
-        Assert.False(await bridge.Handshake.WaitAsync(Eventually.DefaultTimeout, TestContext.Current.CancellationToken));
+        Assert.False(await imapServer.Handshake.WaitAsync(Eventually.DefaultTimeout, TestContext.Current.CancellationToken));
         await collector.WaitForExitAsync();
         Assert.Empty(OurEvents());
     }
