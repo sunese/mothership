@@ -8,9 +8,8 @@ using System.Text;
 namespace Mothership.IntegrationTests;
 
 /// <summary>
-/// Just enough of an IMAP server to offer STARTTLS with a self-signed certificate, as Proton
-/// Bridge does, and report whether the client completed the TLS handshake. GreenMail offers no
-/// STARTTLS on IMAP.
+/// Just enough of an IMAP server to offer STARTTLS with a self-signed certificate and report
+/// whether the client completed the TLS handshake. GreenMail offers no STARTTLS on IMAP.
 /// </summary>
 /// <remarks>STARTTLS: RFC 9051, section 6.2.1.</remarks>
 public sealed class StartTlsImapServer : IAsyncDisposable
@@ -54,7 +53,7 @@ public sealed class StartTlsImapServer : IAsyncDisposable
     {
         using var client = await listener.AcceptTcpClientAsync(stopping.Token);
         var stream = client.GetStream();
-        await WriteAsync(stream, "* OK [CAPABILITY IMAP4rev1 STARTTLS LOGINDISABLED] Fake Bridge ready");
+        await WriteAsync(stream, "* OK [CAPABILITY IMAP4rev1 STARTTLS LOGINDISABLED] Fake IMAP server ready");
         while (await ReadLineAsync(stream) is { } line)
         {
             var parts = line.Split(' ', 2);

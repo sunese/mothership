@@ -31,7 +31,7 @@ func TestApplyCollected(t *testing.T) {
 	mustApply(t, in, events.MailCollectedType, readSample(t, "MailCollected.v1.json"))
 
 	want := []Mail{{
-		ID:          "proton-7-42",
+		ID:          "mail-7-42",
 		Subject:     "Invoice for November",
 		From:        "billing@example.com",
 		SentAt:      time.Date(2026, 11, 20, 7, 30, 0, 0, time.UTC),
@@ -53,7 +53,7 @@ func TestApplySkipped(t *testing.T) {
 	mustApply(t, in, events.MailSkippedType, readSample(t, "MailSkipped.v1.json"))
 
 	want := []Mail{{
-		ID:         "proton-7-43",
+		ID:         "mail-7-43",
 		From:       "friend@example.com",
 		Skipped:    true,
 		SkipReason: events.SkipTooLarge,
@@ -96,7 +96,7 @@ func TestSummaryBeforeMailAndRecollectedMailKeepTheSummary(t *testing.T) {
 
 func TestApplySummarizationFailed(t *testing.T) {
 	in := New()
-	mustApply(t, in, events.MailCollectedType, []byte(`{"mailId":"proton-7-43"}`))
+	mustApply(t, in, events.MailCollectedType, []byte(`{"mailId":"mail-7-43"}`))
 	mustApply(t, in, events.SummarizationFailedType, readSample(t, "SummarizationFailed.v1.json"))
 
 	if got := in.Mails()[0].Summary; got != (Summary{State: SummaryFailed}) {
@@ -107,7 +107,7 @@ func TestApplySummarizationFailed(t *testing.T) {
 func TestLatestSummaryEventWins(t *testing.T) {
 	in := New()
 	mustApply(t, in, events.MailCollectedType, readSample(t, "MailCollected.v1.json"))
-	mustApply(t, in, events.SummarizationFailedType, []byte(`{"mailId":"proton-7-42"}`))
+	mustApply(t, in, events.SummarizationFailedType, []byte(`{"mailId":"mail-7-42"}`))
 	mustApply(t, in, events.MailSummarizedType, readSample(t, "MailSummarized.v1.json"))
 
 	if got := in.Mails()[0].Summary.State; got != SummaryDone {
@@ -132,7 +132,7 @@ func TestFlagged(t *testing.T) {
 
 func TestApplyIgnoresUnknownEventType(t *testing.T) {
 	in := New()
-	mustApply(t, in, "MailForwarded", []byte(`{"mailId":"proton-7-42"}`))
+	mustApply(t, in, "MailForwarded", []byte(`{"mailId":"mail-7-42"}`))
 
 	if got := in.Mails(); len(got) != 0 {
 		t.Errorf("Mails() = %+v, want none", got)

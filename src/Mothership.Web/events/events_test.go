@@ -106,7 +106,7 @@ func TestMailSummarizedSampleDecodes(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if e.MailID != "proton-7-42" || e.CausationID != "proton-7-42.collected" {
+	if e.MailID != "mail-7-42" || e.CausationID != "mail-7-42.collected" {
 		t.Errorf("mailId = %q, causationId = %q", e.MailID, e.CausationID)
 	}
 	if e.Category != "finance" || e.Urgency != "normal" || !e.ActionNeeded || e.Phishing || e.AIInstructions {
@@ -123,7 +123,7 @@ func TestSummarizationFailedSampleDecodes(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if e.MailID != "proton-7-43" || e.Reason != "ModelUnavailable" || e.Attempts != 3 {
+	if e.MailID != "mail-7-43" || e.Reason != "ModelUnavailable" || e.Attempts != 3 {
 		t.Errorf("mailId = %q, reason = %q, attempts = %d", e.MailID, e.Reason, e.Attempts)
 	}
 }
@@ -134,7 +134,7 @@ func TestMailCollectedSampleDecodes(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if e.MailID != "proton-7-42" || e.EventID != "proton-7-42.collected" {
+	if e.MailID != "mail-7-42" || e.EventID != "mail-7-42.collected" {
 		t.Errorf("ids = %q, %q", e.MailID, e.EventID)
 	}
 	if e.Subject == nil || *e.Subject != "Invoice for November" {
@@ -158,7 +158,7 @@ func TestMailSkippedSampleDecodes(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if e.MailID != "proton-7-43" || e.Reason != SkipTooLarge {
+	if e.MailID != "mail-7-43" || e.Reason != SkipTooLarge {
 		t.Errorf("mailId = %q, reason = %q", e.MailID, e.Reason)
 	}
 	if e.Subject != nil || e.SentAt != nil {

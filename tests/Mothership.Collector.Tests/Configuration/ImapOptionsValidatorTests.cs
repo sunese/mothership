@@ -20,14 +20,14 @@ public class ImapOptionsValidatorTests
     };
 
     [Theory]
-    [InlineData("proton")]
+    [InlineData("mail")]
     [InlineData("dev2")]
     public void Accepts_a_short_lowercase_account_id(string accountId) =>
         Assert.True(Validator.Validate(null, Options(accountId)).Succeeded);
 
     [Theory]
     [InlineData("")]
-    [InlineData("Proton")]
+    [InlineData("Mail")]
     [InlineData("my-account")]
     [InlineData("owner@localhost")]
     [InlineData("abcdefghijklmnopqrstuvwxyz0123456")]
@@ -42,9 +42,9 @@ public class ImapOptionsValidatorTests
     [InlineData("secret\0")]
     public void Rejects_credentials_with_edge_whitespace_or_control_characters(string value)
     {
-        var badPassword = Options("proton");
+        var badPassword = Options("mail");
         badPassword.Password = value;
-        var badUsername = Options("proton");
+        var badUsername = Options("mail");
         badUsername.Username = value;
 
         Assert.False(Validator.Validate(null, badPassword).Succeeded);

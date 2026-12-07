@@ -21,7 +21,7 @@ func renderHome(t *testing.T, mails []inbox.Mail, ready bool) string {
 
 func TestHomeEscapesMailFields(t *testing.T) {
 	html := renderHome(t, []inbox.Mail{{
-		ID:      "proton-7-42",
+		ID:      "mail-7-42",
 		Subject: `<script>alert(1)</script>`,
 		From:    `"><img src=x onerror=alert(1)>@example.com`,
 		SentAt:  time.Date(2026, 11, 20, 7, 30, 0, 0, time.UTC),
@@ -40,7 +40,7 @@ func TestHomeEscapesMailFields(t *testing.T) {
 }
 
 func TestHomeShowsLoadingUntilReady(t *testing.T) {
-	mails := []inbox.Mail{{ID: "proton-7-42", Subject: "Invoice"}}
+	mails := []inbox.Mail{{ID: "mail-7-42", Subject: "Invoice"}}
 
 	if html := renderHome(t, mails, false); !strings.Contains(html, "Loading mail") || strings.Contains(html, "Invoice") {
 		t.Error("not ready: want the loading message and no mail")
@@ -51,7 +51,7 @@ func TestHomeShowsLoadingUntilReady(t *testing.T) {
 }
 
 func TestHomeShowsBodyBehindDetails(t *testing.T) {
-	html := renderHome(t, []inbox.Mail{{ID: "proton-7-42", Body: "Line one\nLine two"}}, true)
+	html := renderHome(t, []inbox.Mail{{ID: "mail-7-42", Body: "Line one\nLine two"}}, true)
 
 	if !strings.Contains(html, "<details") || !strings.Contains(html, "Show original") {
 		t.Error("details element with Show original not found")
@@ -62,7 +62,7 @@ func TestHomeShowsBodyBehindDetails(t *testing.T) {
 }
 
 func TestHomeHasNoDetailsWithoutBody(t *testing.T) {
-	html := renderHome(t, []inbox.Mail{{ID: "proton-7-43", Skipped: true}}, true)
+	html := renderHome(t, []inbox.Mail{{ID: "mail-7-43", Skipped: true}}, true)
 
 	if strings.Contains(html, "<details") {
 		t.Error("details element rendered for a mail without a body")
@@ -71,7 +71,7 @@ func TestHomeHasNoDetailsWithoutBody(t *testing.T) {
 
 func TestHomeEscapesBody(t *testing.T) {
 	html := renderHome(t, []inbox.Mail{{
-		ID:   "proton-7-42",
+		ID:   "mail-7-42",
 		Body: `</div></details><script>alert(1)</script><a href="javascript:alert(2)" hx-get="/x">click</a>`,
 	}}, true)
 
@@ -88,7 +88,7 @@ func TestHomeEscapesBody(t *testing.T) {
 func TestHomeShowsAttachmentCount(t *testing.T) {
 	tests := map[int]string{0: "", 1: "1 attachment", 2: "2 attachments"}
 	for count, want := range tests {
-		html := renderHome(t, []inbox.Mail{{ID: "proton-7-42", Attachments: count}}, true)
+		html := renderHome(t, []inbox.Mail{{ID: "mail-7-42", Attachments: count}}, true)
 
 		if want == "" && strings.Contains(html, "attachment") {
 			t.Errorf("%d attachments: want no label", count)
@@ -100,7 +100,7 @@ func TestHomeShowsAttachmentCount(t *testing.T) {
 }
 
 func TestHomeShowsSummaryAndTags(t *testing.T) {
-	html := renderHome(t, []inbox.Mail{{ID: "proton-7-42", Summary: inbox.Summary{
+	html := renderHome(t, []inbox.Mail{{ID: "mail-7-42", Summary: inbox.Summary{
 		State:        inbox.SummaryDone,
 		Text:         "Nordic Power sent the October invoice.",
 		Category:     "finance",
@@ -122,7 +122,7 @@ func TestHomeHidesSummaryOfFlaggedMail(t *testing.T) {
 	}
 	for name, s := range tests {
 		t.Run(name, func(t *testing.T) {
-			html := renderHome(t, []inbox.Mail{{ID: "proton-7-6", Summary: s}}, true)
+			html := renderHome(t, []inbox.Mail{{ID: "mail-7-6", Summary: s}}, true)
 
 			if strings.Contains(html, "Bank account locked") {
 				t.Error("summary of a flagged mail was rendered")
@@ -146,7 +146,7 @@ func TestHomeShowsPendingAndFailedSummaries(t *testing.T) {
 }
 
 func TestHomeShowsNoSummaryStateForSkippedMail(t *testing.T) {
-	html := renderHome(t, []inbox.Mail{{ID: "proton-7-43", Skipped: true, SkipReason: "TooLarge"}}, true)
+	html := renderHome(t, []inbox.Mail{{ID: "mail-7-43", Skipped: true, SkipReason: "TooLarge"}}, true)
 
 	if strings.Contains(html, "Not summarized yet") {
 		t.Error("skipped mail shown as waiting for a summary")
@@ -172,7 +172,7 @@ func TestHomeEscapesSummary(t *testing.T) {
 }
 
 func TestHomeShowsSkippedReason(t *testing.T) {
-	html := renderHome(t, []inbox.Mail{{ID: "proton-7-43", Skipped: true, SkipReason: "TooLarge"}}, true)
+	html := renderHome(t, []inbox.Mail{{ID: "mail-7-43", Skipped: true, SkipReason: "TooLarge"}}, true)
 
 	if !strings.Contains(html, "Not downloaded: too large") {
 		t.Error("skip reason not found")

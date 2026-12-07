@@ -90,9 +90,9 @@ public class MailSummarizerTests
 
         var e = Assert.IsType<MailSummarized>(outcome.Summarized);
         Assert.Null(outcome.Failed);
-        Assert.Equal("proton-7-42.summarized", e.EventId);
-        Assert.Equal("proton-7-42.collected", e.CausationId);
-        Assert.Equal("proton-7-42", e.CorrelationId);
+        Assert.Equal("mail-7-42.summarized", e.EventId);
+        Assert.Equal("mail-7-42.collected", e.CausationId);
+        Assert.Equal("mail-7-42", e.CorrelationId);
         Assert.Equal("Smile Dental reminds you of a check-up.", e.Summary);
         Assert.Equal(MailCategory.Health, e.Category);
         Assert.Equal(("qwen3.5:9b", "pplx-decider-flash", MailPrompt.Version), (e.Model, e.DecisionModel, e.PromptVersion));
@@ -125,7 +125,7 @@ public class MailSummarizerTests
         Assert.Null(outcome.Summarized);
         Assert.Equal(SummarizationFailureReason.ModelUnavailable, e.Reason);
         Assert.Equal(3, e.Attempts);
-        Assert.Equal("proton-7-42.summarization-failed", e.EventId);
+        Assert.Equal("mail-7-42.summarization-failed", e.EventId);
         Assert.Equal(3, models.States.Count);
     }
 
