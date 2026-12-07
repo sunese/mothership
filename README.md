@@ -1,6 +1,6 @@
 # Mothership
 
-Mothership reads your Proton Mail inbox, summarizes each mail with a local LLM and shows the result on one overview page.
+Mothership reads a mail inbox over IMAP, summarizes each mail with a local LLM and shows the result on one overview page.
 
 Everything runs on your own machine or local network. No mail, summary or telemetry is sent to any service outside your local network, and there is no cloud LLM, not even as an option. Mothership only reads mail: it never sends, deletes, moves or flags anything.
 
@@ -9,7 +9,7 @@ Mail is the first source. Calendar, RSS feeds and others are planned (see `BACKL
 ## What you need
 
 - A Linux server with Docker Engine and Docker Compose v2.
-- [Proton Mail Bridge](https://proton.me/mail/bridge) on that server, signed in to your account and running as a systemd service named `proton-bridge.service`. Bridge needs a paid Proton plan.
+- An IMAP server on your machine or local network that supports STARTTLS. Implicit TLS (port 993) is not supported. For Proton Mail, see [Tip: Proton Mail Bridge](#tip-proton-mail-bridge).
 - [Ollama](https://ollama.com) 0.40 or later, on the server or another machine on your local network.
 
 ## Set up
@@ -32,19 +32,7 @@ ollama pull pplx-decider-flash
 
 Ollama must listen on an address the containers can reach, not only on `127.0.0.1`. Set `OLLAMA_HOST` in Ollama's service (for example `0.0.0.0:11434`) and make sure your firewall does not open port 11434 to the internet.
 
-### 3. Let the containers reach Proton Bridge
-
-Bridge listens on `127.0.0.1` only. A small systemd socket forwards connections from the Docker network to it, without changing Bridge:
-
-```sh
-sudo cp deploy/systemd/proton-bridge-docker.* /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now proton-bridge-docker.socket
-```
-
-The socket listens on `172.17.0.1:1143`, Docker's default bridge address, and forwards to Bridge's IMAP port `1143`. If either differs on your server (`ip -4 addr show docker0`, and `info` in `proton-bridge --cli`), edit the two files before copying them.
-
-### 4. Fill in your settings
+### 3. Fill in your settings
 
 ```sh
 cd deploy
@@ -52,22 +40,23 @@ cp .env.example .env
 chmod 600 .env
 ```
 
-Open `.env` and fill in three values:
+Open `.env` and fill in four values:
 
-- `BRIDGE_USERNAME` and `BRIDGE_PASSWORD`: the IMAP credentials Bridge shows (run `proton-bridge --cli`, then `info`). This is not your Proton account password.
-- `BRIDGE_CERTIFICATE_FINGERPRINT`: the SHA-256 fingerprint of Bridge's certificate. Mothership refuses any other certificate. On the server, run:
+- `IMAP_HOST`: the IMAP server's host name or address, as seen from a container. `host.docker.internal` is the Docker host.
+- `IMAP_USERNAME` and `IMAP_PASSWORD`: the IMAP credentials.
+- `IMAP_CERTIFICATE_FINGERPRINT`: the SHA-256 fingerprint of the IMAP server's certificate. Mothership refuses any other certificate. Run, with your server's host and port:
 
   ```sh
-  openssl s_client -connect 127.0.0.1:1143 -starttls imap </dev/null 2>/dev/null | openssl x509 -noout -fingerprint -sha256 | cut -d= -f2 | tr -d :
+  openssl s_client -connect <host>:<port> -starttls imap </dev/null 2>/dev/null | openssl x509 -noout -fingerprint -sha256 | cut -d= -f2 | tr -d :
   ```
 
   It prints 64 hexadecimal characters. Paste them as they are.
 
-Everything else has a default. The optional settings are listed, commented out, in `.env.example`.
+If the server does not use port 143, also set `IMAP_PORT`. Everything else has a default. The optional settings are listed, commented out, in `.env.example`.
 
-`.env` holds your Bridge password. It is ignored by git; do not commit or share it. The password reaches the collector as a file in `/run/secrets`, not as an environment variable.
+`.env` holds your IMAP password. It is ignored by git; do not commit or share it. The password reaches the collector as a file in `/run/secrets`, not as an environment variable.
 
-### 5. Start
+### 4. Start
 
 From the `deploy` folder:
 
@@ -94,14 +83,34 @@ The overview page is published on port 8080 of every network interface of the se
 
 ## Troubleshooting
 
-- **`required variable BRIDGE_CERTIFICATE_FINGERPRINT is missing a value`**: `.env` is missing or incomplete. Run `docker compose` from the `deploy` folder.
-- **`environment variable "BRIDGE_PASSWORD" required by secret ... is not set`**: fill in `BRIDGE_USERNAME` and `BRIDGE_PASSWORD` in `.env`.
-- **The collector stops at startup**: `docker compose logs collector` names the setting that is wrong. A certificate mismatch means the fingerprint in `.env` is not Bridge's.
+- **`required variable IMAP_HOST is missing a value`** (or `IMAP_CERTIFICATE_FINGERPRINT`): `.env` is missing or incomplete. Run `docker compose` from the `deploy` folder.
+- **`environment variable "IMAP_PASSWORD" required by secret ... is not set`**: fill in `IMAP_USERNAME` and `IMAP_PASSWORD` in `.env`.
+- **The collector stops at startup**: `docker compose logs collector` names the setting that is wrong. A certificate mismatch means the fingerprint in `.env` is not the server's.
 - **Mail shows no summary**: `docker compose logs summarizer`. Usually Ollama is not reachable from the containers, or a model is not pulled.
+
+## Tip: Proton Mail Bridge
+
+[Proton Mail Bridge](https://proton.me/mail/bridge) (paid Proton plan) gives a Proton Mail account an IMAP server on `127.0.0.1`. Containers cannot reach the server's loopback address, so `deploy/systemd/` has a small systemd socket that forwards connections from the Docker network to Bridge, without changing Bridge. It assumes Bridge runs as a systemd service named `proton-bridge.service`.
+
+```sh
+sudo cp deploy/systemd/proton-bridge-docker.* /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now proton-bridge-docker.socket
+```
+
+The socket listens on `172.17.0.1:1143`, Docker's default bridge address, and forwards to Bridge's IMAP port `1143`. If either differs on your server (`ip -4 addr show docker0`, and `info` in `proton-bridge --cli`), edit the two files before copying them.
+
+Then, in `.env`:
+
+- `IMAP_HOST=host.docker.internal` and `IMAP_PORT=1143`.
+- `IMAP_USERNAME` and `IMAP_PASSWORD`: the IMAP credentials Bridge shows (run `proton-bridge --cli`, then `info`). This is not your Proton account password.
+- `IMAP_CERTIFICATE_FINGERPRINT`: run the `openssl` command above on the server with `127.0.0.1:1143`.
+
+Why it is set up this way is in `docs/decisions.md`.
 
 ## Status
 
-This is a personal learning project. The Docker setup has been tested on Docker Desktop for macOS with a test mail server, not yet on Linux with a real Proton Bridge.
+This is a personal learning project. The Docker setup has been tested on Docker Desktop for macOS with a test mail server, not yet on Linux or with a real IMAP server.
 
 ## Development
 

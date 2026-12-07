@@ -21,7 +21,7 @@ public class ImapOptions
     public bool UseTls { get; set; } = true;
 
     /// <summary>
-    /// SHA-256 fingerprint of the Bridge certificate as 64 hex characters, no separators.
+    /// SHA-256 fingerprint of the IMAP server's certificate as 64 hex characters, no separators.
     /// Required whenever <see cref="UseTls"/> is true.
     /// </summary>
     public string? CertificateFingerprint { get; set; }
