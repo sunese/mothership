@@ -1,6 +1,6 @@
 # Mothership
 
-A personal, local, event-driven system. It reads the owner's sources read-only, summarizes each item with a local LLM, and serves an HTML overview page. The first source is a Proton Mail inbox; calendar, RSS feeds and others are planned (see `BACKLOG.md`). It is built as small independent apps (mostly C#, with a Go frontend) around an Apache Kafka event log, so any app's state can be rebuilt by replaying events.
+A personal, local, event-driven system. It reads the owner's sources read-only, summarizes each item with a local LLM, and serves an HTML overview page. The first source is a mail inbox read over IMAP; calendar, RSS feeds and others are planned (see `BACKLOG.md`). It is built as small independent apps (mostly C#, with a Go frontend) around an Apache Kafka event log, so any app's state can be rebuilt by replaying events.
 
 Source data never leaves your local network. Mothership uses no cloud LLM and sends nothing to any service outside your local network, so it can process mail and other data containing personal data, health data or customer inquiries. Cloud LLM providers are not supported, not even as an option.
 
@@ -31,13 +31,13 @@ Mothership should feel like a capable personal assistant, yet be safe because of
 - If the docs contradict this file, stop and say so. Do not guess.
 - Record non-obvious choices in `docs/decisions.md`.
 - Work in phases and stop for review after each. Do not build later phases early.
-- Say plainly what you did not verify (real Proton Bridge, larger models, real hardware). Never imply it works if it was only tested against fakes.
+- Say plainly what you did not verify (a real IMAP server, larger models, real hardware). Never imply it works if it was only tested against fakes.
 
 ## Architecture in one screen
 
 - Apache Kafka 4.2 (KRaft, single node, official `apache/kafka` image in Compose and tests) is the append-only log. Apps read the bootstrap servers from `ConnectionStrings__kafka`. Apps are separate processes and share nothing but topic names, header names and event contracts, so an app in any language can join.
 - Apps:
-  - `Collector` (publisher): read-only IMAP via Proton Bridge, sanitizes the body, appends events.
+  - `Collector` (publisher): read-only IMAP, sanitizes the body, appends events.
   - `Summarizer` (consumer and publisher): one tool-free LLM call per mail, appends `MailSummarized` or `SummarizationFailed`.
   - `Web` (consumer, Go): builds the read model in memory and serves the overview page with templ and htmx. GET endpoints only.
   - `Notifier` (optional, last phase, consumer): notifications delivered within the local network only.
@@ -118,7 +118,7 @@ src/Mothership.Contracts/      Topics.cs, EventHeaders.cs, EventJson.cs
 - The frontend serves GET (and HEAD) only, and no request changes state. A state-changing request is a deliberate change recorded in `docs/decisions.md`.
 - JavaScript only as vendored htmx. Prefer native HTML and CSS for interaction. If client-side state is ever needed, use Alpine's CSP build (`@alpinejs/csp`), never the standard build.
 - Strict CSP: `script-src 'self'`, no `'unsafe-eval'` or `'unsafe-inline'`, no inline scripts. `htmx.config.allowEval` and `htmx.config.allowScriptTags` are `false`.
-- Pin the Bridge certificate fingerprint and fail closed if it is missing or wrong. Dangerous options are explicit, off by default and rejected outside Development.
+- Pin the IMAP server's certificate fingerprint and fail closed if it is missing or wrong. Dangerous options are explicit, off by default and rejected outside Development.
 
 ## Configuration
 
@@ -156,7 +156,7 @@ For the full dev environment, run the AppHost.
 - Unit tests: sanitization, mail id derivation, event serialization and versioning (unknown fields), LLM output validation, projection determinism, HTML escaping.
 - Integration tests: idempotent appends, resume after restart, collector against GreenMail, summarizer against a stub Ollama endpoint, projection rebuild from scratch.
 - Replay test: delete the read model, replay, and get identical output.
-- Failure tests: LLM down, malformed LLM JSON, Bridge unreachable, certificate mismatch, UIDVALIDITY change, poison event.
+- Failure tests: LLM down, malformed LLM JSON, IMAP server unreachable, certificate mismatch, UIDVALIDITY change, poison event.
 - Security tests: the collector never issues `STORE`, `COPY`, `APPEND`, `EXPUNGE`, `DELETE` or any SMTP command. Rendering the hostile fixtures yields no raw script, event-handler attributes, email-derived links, or email-derived content in htmx attributes. The frontend rejects every method except GET and HEAD.
 - A poison event is retried a bounded number of times, then dead-lettered. It never loops forever.
 
