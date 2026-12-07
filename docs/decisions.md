@@ -2,6 +2,18 @@
 
 Newest first. Removed and superseded decisions are in git history.
 
+## 2026-12-07: Web sends a content security policy
+
+**Decision.**
+- Every response carries `Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` and `X-Content-Type-Options: nosniff`.
+- htmx is configured in a `htmx-config` meta tag: `allowEval`, `allowScriptTags` and `includeIndicatorStyles` are false, `selfRequestsOnly` is true. With `includeIndicatorStyles`, htmx 2.0.11 inserts an inline `<style>` element, which the policy blocks.
+
+**Why.** Escaping keeps mail content from becoming markup. The policy is a second barrier if that fails. `default-src 'none'` allows nothing the page does not need.
+
+**Sources.**
+- Content-Security-Policy: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy
+- htmx configuration: https://htmx.org/reference/#config
+
 ## 2026-12-07: Collector can skip mails before a date
 
 **Decision.**

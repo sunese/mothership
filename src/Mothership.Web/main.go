@@ -23,6 +23,13 @@ import (
 //go:embed static
 var embedded embed.FS
 
+// contentSecurityPolicy allows only the page's own scripts, styles, images and
+// requests. Without 'unsafe-inline' and 'unsafe-eval', markup that slipped
+// through escaping cannot run script.
+// https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy
+const contentSecurityPolicy = "default-src 'none'; script-src 'self'; style-src 'self'; " +
+	"img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+
 // mailSource is the mail read model and the feed that fills it.
 type mailSource struct {
 	inbox *inbox.Inbox
@@ -98,7 +105,16 @@ func newHandler(mail *mailSource) http.Handler {
 		render(w, r, views.Home(mailSection))
 	})
 
-	return mux
+	return secured(mux)
+}
+
+// secured sets the security headers on every response.
+func secured(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Security-Policy", contentSecurityPolicy)
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		next.ServeHTTP(w, r)
+	})
 }
 
 // noStore stops the browser from caching responses.

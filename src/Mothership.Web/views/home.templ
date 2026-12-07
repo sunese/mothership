@@ -8,6 +8,11 @@ type Project struct {
 	URL         string
 }
 
+// htmxConfig turns off eval, scripts in swapped content, cross-origin requests
+// and the inline style element htmx would add, which the content security policy
+// blocks. https://htmx.org/reference/#config
+const htmxConfig = `{"allowEval":false,"allowScriptTags":false,"selfRequestsOnly":true,"includeIndicatorStyles":false}`
+
 // Home is the overview page. A nil section is a source that is off, and is not shown.
 templ Home(mail *MailSection) {
 	<!DOCTYPE html>
@@ -16,6 +21,7 @@ templ Home(mail *MailSection) {
 			<meta charset="utf-8"/>
 			<meta name="viewport" content="width=device-width, initial-scale=1"/>
 			<title>Mothership</title>
+			<meta name="htmx-config" content={ htmxConfig }/>
 			<link rel="stylesheet" href={ Asset("static/css/app.css") }/>
 			<script src={ Asset("static/js/htmx.min.js") } defer></script>
 		</head>

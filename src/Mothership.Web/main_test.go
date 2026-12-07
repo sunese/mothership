@@ -27,6 +27,44 @@ func TestEnabledRejectsOtherValues(t *testing.T) {
 	}
 }
 
+func TestEveryResponseHasTheContentSecurityPolicy(t *testing.T) {
+	requests := map[string]*http.Request{
+		"page":           httptest.NewRequest(http.MethodGet, "/", nil),
+		"static file":    httptest.NewRequest(http.MethodGet, "/static/js/htmx.min.js", nil),
+		"unknown path":   httptest.NewRequest(http.MethodGet, "/nothing", nil),
+		"refused method": httptest.NewRequest(http.MethodPost, "/", nil),
+	}
+	for name, request := range requests {
+		rec := httptest.NewRecorder()
+		newHandler(nil).ServeHTTP(rec, request)
+
+		policy := rec.Header().Get("Content-Security-Policy")
+		if !strings.Contains(policy, "script-src 'self';") || strings.Contains(policy, "unsafe-") {
+			t.Errorf("%s: Content-Security-Policy = %q", name, policy)
+		}
+		if got := rec.Header().Get("X-Content-Type-Options"); got != "nosniff" {
+			t.Errorf("%s: X-Content-Type-Options = %q", name, got)
+		}
+	}
+}
+
+func TestOnlyGetAndHeadAreServed(t *testing.T) {
+	for method, want := range map[string]int{
+		http.MethodGet:    http.StatusOK,
+		http.MethodHead:   http.StatusOK,
+		http.MethodPost:   http.StatusMethodNotAllowed,
+		http.MethodPut:    http.StatusMethodNotAllowed,
+		http.MethodDelete: http.StatusMethodNotAllowed,
+	} {
+		rec := httptest.NewRecorder()
+		newHandler(nil).ServeHTTP(rec, httptest.NewRequest(method, "/", nil))
+
+		if rec.Code != want {
+			t.Errorf("%s: status %d, want %d", method, rec.Code, want)
+		}
+	}
+}
+
 func TestHandlerWithMailOffServesPageWithoutMail(t *testing.T) {
 	rec := httptest.NewRecorder()
 	newHandler(nil).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
