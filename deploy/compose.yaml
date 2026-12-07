@@ -95,7 +95,7 @@ services:
       Mail__Enabled: ${IMAP_USERNAME:+true}
       Llm__Endpoint: ${OLLAMA_ENDPOINT:-http://host.docker.internal:11434}
       Llm__Model: ${OLLAMA_MODEL:-qwen3.5:9b}
-      Llm__DecisionModel: ${OLLAMA_DECISION_MODEL:-pplx-decider-flash}
+      Llm__DecisionModel: ${OLLAMA_DECISION_MODEL:-nimble:9b-q4_K_M}
     # Lets Llm__Endpoint name Ollama on the Docker host as host.docker.internal.
     extra_hosts:
       - host.docker.internal:host-gateway

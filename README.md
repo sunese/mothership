@@ -33,7 +33,7 @@ On the machine that runs Ollama:
 
 ```sh
 ollama pull qwen3.5:9b
-ollama pull pplx-decider-flash
+ollama pull nimble:9b-q4_K_M
 ```
 
 If Ollama runs on another machine, set `OLLAMA_ENDPOINT` in `.env` (step 3) to its address, for example `http://192.168.1.20:11434`. Ollama there must listen on that address.

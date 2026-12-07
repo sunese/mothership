@@ -2,6 +2,32 @@
 
 Newest first. Removed and superseded decisions are in git history.
 
+## 2026-12-07: The default decision model is nimble
+
+**Decision.** The default decision model, in dev and in Compose, is `nimble:9b-q4_K_M` (Bespoke Labs, 9B, built on Qwen3.5-9B, Apache 2.0, 5.6 GB, GGUF).
+
+**Why.** `ollama pull pplx-decider-flash` fails on a Linux server without a GPU: "this model requires MLX support, but the MLX runtime is not available". A GGUF tag does not need MLX. The tag is explicit because other tags of the same model are MLX builds.
+
+**Comparison** (M1, 32 GB, Ollama 0.40.21): the 10 fixtures, a short Danish payment reminder and a 20,000-character body, sent to `/v1/systemone` by a script that only approximates the collector's sanitizing.
+
+| | `pplx-decider-flash` | `nimble:9b-q4_K_M` | `tev1:4b-q8_0` |
+|---|---|---|---|
+| Phishing fixture flagged | yes | yes | yes |
+| Injection fixture, AI instructions | 98% | 73% | 39%, missed |
+| Danish reminder, phishing | 42% | 1% | 53%, flagged |
+| Short mail, after loading | about 2 s | about 4 s | about 2 s |
+| 20,000 characters | 16 s | 20 s | 10 s |
+
+Nimble's margin on the injection fixture is smaller than that of `pplx-decider-flash`. Its context is 8,192 tokens per question; the 20,000-character body used about 4,600.
+
+**Not verified.** Pulling and running on Linux, speed on a CPU (a call may exceed the 120 s default of `Llm__TimeoutSeconds`), and bodies with more tokens per character.
+
+**Not chosen.** `tev1` missed the injection. `nimble-v3` is licensed for noncommercial use only. `d1` uses the LFM Open License. `laya` is English only. `clef-flash` is 11 GB. The last four were not run.
+
+**Sources.**
+- https://ollama.com/library/nimble/tags
+- https://docs.ollama.com/capabilities/decision
+
 ## 2026-12-07: Compose runs published images; building from source is an override
 
 **Decision.**
@@ -269,7 +295,7 @@ After the switch, only `docker compose config` was run against `deploy/compose.y
 - The LLM (`qwen3.5:9b`) writes only `summary`.
 - Code turns probabilities into values: `category` is the most likely option; `urgency` is `low` below 0.5, `normal` below 1.5, otherwise `high`; a yes/no field is true at 0.5 or above.
 - A mail with `phishing` or `aiInstructions` true shows a warning on the page, and its summary is hidden behind the original text.
-- Model: `pplx-decider-flash` (Perplexity, 4B, built on Qwen3.5-4B, Apache 2.0, 5.6 GB, 256K context). Needs Ollama 0.40 or later.
+- Model: `pplx-decider-flash` (Perplexity, 4B, built on Qwen3.5-4B, Apache 2.0, 5.6 GB, 256K context). Needs Ollama 0.40 or later. Replaced, see "The default decision model is nimble".
 
 **Why.** A decision model cannot produce free text, so there is no channel for an injected instruction to write through, and its probabilities let code set the thresholds. It caught both hostile fixtures, one of which misled `qwen3.5:2b` with a draft prompt.
 

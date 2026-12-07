@@ -9,7 +9,7 @@ public sealed class LlmOptions
     /// <summary>Model that writes the summary, for example <c>qwen3.5:9b</c>.</summary>
     public string Model { get; set; } = string.Empty;
 
-    /// <summary>Decision model that answers the typed questions, for example <c>pplx-decider-flash</c>.</summary>
+    /// <summary>Decision model that answers the typed questions, for example <c>nimble:9b-q4_K_M</c>.</summary>
     public string DecisionModel { get; set; } = string.Empty;
 
     /// <summary>Context window for the summary call, in tokens. Large enough for a 20,000-character body.</summary>
