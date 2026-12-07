@@ -13,7 +13,9 @@ type Project struct {
 // blocks. https://htmx.org/reference/#config
 const htmxConfig = `{"allowEval":false,"allowScriptTags":false,"selfRequestsOnly":true,"includeIndicatorStyles":false}`
 
-// Home is the overview page. A nil section is a source that is off, and is not shown.
+// Home is the overview page. A nil section is a source that is off, and is not
+// shown. The messages of the mail stream hold only out-of-band swaps, so the
+// element that receives them swaps nothing itself.
 templ Home(mail *MailSection) {
 	<!DOCTYPE html>
 	<html>
@@ -24,6 +26,7 @@ templ Home(mail *MailSection) {
 			<meta name="htmx-config" content={ htmxConfig }/>
 			<link rel="stylesheet" href={ Asset("static/css/app.css") }/>
 			<script src={ Asset("static/js/htmx.min.js") } defer></script>
+			<script src={ Asset("static/js/htmx-ext-sse.min.js") } defer></script>
 		</head>
 		<body class="min-h-screen bg-gradient-to-b from-indigo-50 to-slate-50 text-slate-900 antialiased">
 			<div class="mx-auto max-w-3xl px-4 py-12 sm:px-6">
@@ -38,13 +41,8 @@ templ Home(mail *MailSection) {
 						}
 					} else {
 						@section("Mail") {
-							if !mail.Ready {
-								@empty("Loading mail", "Reading the event log. Reload in a moment.")
-							} else if len(mail.Mails) == 0 {
-								@empty("Nothing to show yet", "Collected mail will appear here.")
-							} else {
-								@mailList(mail.Mails)
-							}
+								<div hx-ext="sse" sse-connect="/mail/stream" sse-swap="mail" hx-swap="none"></div>
+							@mailList(*mail, false)
 						}
 					}
 				</main>
@@ -68,48 +66,94 @@ templ empty(title, text string) {
 	</div>
 }
 
-templ mailList(mails []inbox.Mail) {
-	<ul class="divide-y divide-slate-200">
-		for _, m := range mails {
-			<li class="px-6 py-4">
-				<div class="flex items-baseline justify-between gap-4">
-					<p class="truncate font-medium">{ subjectText(m) }</p>
-					<div class="flex shrink-0 gap-3 text-sm text-slate-500">
-						<span>{ sentText(m) }</span>
-						if m.Attachments > 0 {
-							<span>{ attachmentsText(m) }</span>
-						}
-					</div>
-				</div>
-				<p class="truncate text-sm text-slate-600">{ fromText(m) }</p>
-				if m.Skipped {
-					<p class="mt-1 text-sm text-amber-700">{ skipText(m) }</p>
-				} else {
-					@MailSummary(m)
-				}
-				if m.Body != "" {
-					<details class="mt-2">
-						<summary class="cursor-pointer text-sm text-indigo-700">Show original</summary>
-						<div class="mt-2 rounded-md bg-slate-50 p-4 text-sm whitespace-pre-wrap break-words text-slate-700">{ m.Body }</div>
-					</details>
-				}
+// mailList holds a row per mail. With oob, it replaces the list on the page.
+// Its first item is shown only while there is no row.
+templ mailList(mail MailSection, oob bool) {
+	<ul
+		id={ mailListID }
+		class="divide-y divide-slate-200"
+		if oob {
+			hx-swap-oob="true"
+		}
+	>
+		if !mail.Ready {
+			<li>
+				@empty("Loading mail", "Reading the event log.")
 			</li>
+		} else {
+			<li class="hidden only:block">
+				@empty("Nothing to show yet", "Collected mail will appear here.")
+			</li>
+			for _, m := range mail.Mails {
+				@mailRow(m, false)
+			}
 		}
 	</ul>
 }
 
-// MailSummary is the part of a mail's row that changes while it is summarized.
-// Until there is a result, htmx replaces it with a fresh copy at intervals.
-templ MailSummary(m inbox.Mail) {
-	if url, trigger, ok := summaryPoll(m); ok {
-		<div hx-get={ url } hx-trigger={ trigger } hx-swap="outerHTML">
-			@summary(m.Summary)
+// insertedRow adds a row to the page at an htmx swap position such as
+// "beforebegin:#id". htmx inserts the children of the element, not the element.
+templ insertedRow(m inbox.Mail, position string) {
+	<ul hx-swap-oob={ position }>
+		@mailRow(m, false)
+	</ul>
+}
+
+// mailRow is one mail. With oob, it replaces its row on the page. hx-preserve
+// keeps "Show original" open when the row or the list is replaced.
+templ mailRow(m inbox.Mail, oob bool) {
+	<li
+		class="px-6 py-4"
+		if id, ok := rowID(m); ok {
+			id={ id }
+		}
+		if oob {
+			hx-swap-oob="true"
+		}
+	>
+		<div class="flex items-baseline justify-between gap-4">
+			<p class="truncate font-medium">{ subjectText(m) }</p>
+			<div class="flex shrink-0 gap-3 text-sm text-slate-500">
+				<span>{ sentText(m) }</span>
+				if m.Attachments > 0 {
+					<span>{ attachmentsText(m) }</span>
+				}
+			</div>
 		</div>
-	} else {
-		<div>
-			@summary(m.Summary)
-		</div>
-	}
+		<p class="truncate text-sm text-slate-600">{ fromText(m) }</p>
+		if m.Skipped {
+			<p class="mt-1 text-sm text-amber-700">{ skipText(m) }</p>
+		} else {
+			@mailSummary(m, false)
+		}
+		if m.Body != "" {
+			<details
+				class="mt-2"
+				if id, ok := originalID(m); ok {
+					id={ id }
+					hx-preserve="true"
+				}
+			>
+				<summary class="cursor-pointer text-sm text-indigo-700">Show original</summary>
+				<div class="mt-2 rounded-md bg-slate-50 p-4 text-sm whitespace-pre-wrap break-words text-slate-700">{ m.Body }</div>
+			</details>
+		}
+	</li>
+}
+
+// mailSummary is the part of a row that changes while the mail is summarized.
+// With oob, it replaces that part on the page.
+templ mailSummary(m inbox.Mail, oob bool) {
+	<div
+		if id, ok := summaryID(m); ok {
+			id={ id }
+		}
+		if oob {
+			hx-swap-oob="true"
+		}
+	>
+		@summary(m.Summary)
+	</div>
 }
 
 // summary shows the summarizer's progress or result. A flagged mail gets a

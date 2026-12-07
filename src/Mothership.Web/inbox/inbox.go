@@ -67,11 +67,27 @@ type Inbox struct {
 	mu        sync.RWMutex
 	mails     map[string]Mail
 	summaries map[string]Summary
+	// changed is closed and replaced when an event is stored.
+	changed chan struct{}
 }
 
 // New returns an empty Inbox.
 func New() *Inbox {
-	return &Inbox{mails: map[string]Mail{}, summaries: map[string]Summary{}}
+	return &Inbox{mails: map[string]Mail{}, summaries: map[string]Summary{}, changed: make(chan struct{})}
+}
+
+// Changed returns a channel that is closed when the next event is stored. Call
+// it before Mails, so that no change falls between the two.
+func (in *Inbox) Changed() <-chan struct{} {
+	in.mu.RLock()
+	defer in.mu.RUnlock()
+	return in.changed
+}
+
+// notify wakes everyone waiting on Changed. The caller holds the write lock.
+func (in *Inbox) notify() {
+	close(in.changed)
+	in.changed = make(chan struct{})
 }
 
 // Apply updates the inbox with one event. Unknown event types are ignored.
@@ -148,6 +164,7 @@ func (in *Inbox) putMail(m Mail) error {
 	in.mu.Lock()
 	defer in.mu.Unlock()
 	in.mails[m.ID] = m
+	in.notify()
 	return nil
 }
 
@@ -158,6 +175,7 @@ func (in *Inbox) putSummary(mailID string, s Summary) error {
 	in.mu.Lock()
 	defer in.mu.Unlock()
 	in.summaries[mailID] = s
+	in.notify()
 	return nil
 }
 
@@ -170,17 +188,9 @@ func (in *Inbox) putStarted(mailID string) error {
 	defer in.mu.Unlock()
 	if in.summaries[mailID].State != SummaryDone {
 		in.summaries[mailID] = Summary{State: SummaryRunning}
+		in.notify()
 	}
 	return nil
-}
-
-// Mail returns the mail with the given id and its summary, and whether there is one.
-func (in *Inbox) Mail(id string) (Mail, bool) {
-	in.mu.RLock()
-	defer in.mu.RUnlock()
-	m, ok := in.mails[id]
-	m.Summary = in.summaries[id]
-	return m, ok
 }
 
 // Mails returns every mail with its summary, newest first. Mails without a

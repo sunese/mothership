@@ -161,16 +161,35 @@ func TestStartedAfterAFailureIsRunning(t *testing.T) {
 	}
 }
 
-func TestMailByID(t *testing.T) {
-	in := New()
-	mustApply(t, in, events.MailCollectedType, readSample(t, "MailCollected.v1.json"))
-	mustApply(t, in, events.MailSummarizedType, readSample(t, "MailSummarized.v1.json"))
-
-	if got, ok := in.Mail("mail-7-42"); !ok || got.Summary.State != SummaryDone {
-		t.Errorf("Mail() = %+v, %v; want the summarized mail", got, ok)
+func TestChangedIsClosedWhenAnEventIsStored(t *testing.T) {
+	closed := func(c <-chan struct{}) bool {
+		select {
+		case <-c:
+			return true
+		default:
+			return false
+		}
 	}
-	if _, ok := in.Mail("mail-7-99"); ok {
-		t.Error("Mail() found a mail that was never collected")
+	in := New()
+	for _, e := range []struct{ eventType, sample string }{
+		{events.MailCollectedType, "MailCollected.v1.json"},
+		{events.SummarizationStartedType, "SummarizationStarted.v1.json"},
+		{events.MailSummarizedType, "MailSummarized.v1.json"},
+	} {
+		changed := in.Changed()
+		if closed(changed) {
+			t.Fatalf("closed before %s", e.eventType)
+		}
+		mustApply(t, in, e.eventType, readSample(t, e.sample))
+		if !closed(changed) {
+			t.Errorf("not closed by %s", e.eventType)
+		}
+	}
+
+	changed := in.Changed()
+	mustApply(t, in, "MailForwarded", []byte(`{}`))
+	if closed(changed) {
+		t.Error("closed by an unknown event type")
 	}
 }
 

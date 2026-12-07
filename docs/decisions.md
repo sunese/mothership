@@ -2,29 +2,37 @@
 
 Newest first. Removed and superseded decisions are in git history.
 
-## 2026-12-07: The page shows when a mail is being summarized
+## 2026-12-07: The page updates live over server-sent events
 
 **Decision.**
 - The summarizer appends `SummarizationStarted` (event id `<mailId>.summarization-started`) to `mail.events` before it calls a model.
 - `Web` shows "Queued for summary" for a mail without summary events, a spinner after `SummarizationStarted`, then the result. A mail that already has a summary keeps it if summarizing starts again.
-- Each unfinished mail's summary polls `GET /mail/{id}/summary` with htmx (`every 5s` while queued, `every 2s` while summarizing) and is replaced by the answer. A finished one has no trigger, so polling stops. The rest of the row is not replaced, so an open "Show original" stays open. New mails appear on reload.
-- The mail id is the only value from an event in an `hx-*` attribute. It is built by the collector from the configured account label and IMAP numbers. `Web` leaves the attribute out if the id does not match `^[a-z0-9]+-[0-9]+-[0-9]+$`.
+- `GET /mail/stream` is a server-sent event stream. Each connection first gets the whole mail list, then only changes, as htmx out-of-band swaps: a new mail is inserted at its place by date, and a changed summary replaces that part of its row. Messages to one page are at least 250 ms apart.
+- The page uses the htmx SSE extension, vendored as `static/js/htmx-ext-sse.min.js`: `htmx-ext-sse` 2.2.4 from the npm registry, unmodified (`dist/sse.min.js`), license 0BSD.
+- "Show original" has `hx-preserve`, so it stays open when its row or the list is replaced.
+- Row ids contain the mail id, and `hx-swap-oob` refers to them. The collector builds the id from the configured account label and IMAP numbers. For an id that does not match `^[a-z0-9]+-[0-9]+-[0-9]+$`, `Web` writes it to no attribute, and that row is not updated while the page is open.
+- Carriage returns in a message are turned into newlines, and every line is sent as a `data` field, so mail text cannot add fields to the stream.
 
-**Why.** Without a start event the page cannot tell a queued mail from one being summarized. Polling needs only the vendored htmx.
+**Why.** Without a start event the page cannot tell a queued mail from one being summarized. A stream sends only what changed, as it happens. Starting each connection with the whole list needs no resume position: the extension reconnects with the original URL, which would lose one, and `Web` rebuilds its model on every start.
 
 **Not chosen.**
-- Streaming the model's tokens: it would show text before `SummaryRules` has checked it, and needs a transport from the summarizer to `Web`, server-sent events and a second script.
-- Server-sent events for status: the htmx SSE extension is a second script, and polling is enough for one user.
+- Streaming the model's tokens: it would show text before `SummaryRules` has checked it, and needs a transport from the summarizer to `Web`.
+- Polling each unfinished summary: one request per queued mail every few seconds, and new mails still need a reload.
+- Polling the whole list: it resends every mail and its text each time.
 
 **Consequences.**
 - One more permanent event per summarized mail.
 - If the summarizer stops mid-mail, the spinner stays until the mail is handled again. If the mail is dead-lettered after the start event, it stays for good.
-- A page with many queued mails sends one request per mail every 5 seconds.
+- The list is sent twice on load: in the page and in the first message.
+- Each open page holds a connection. Over HTTP/1.1, browsers allow about six per origin, so more tabs than that stall.
+- Each change is compared against every mail, per open page.
 
-**Revisit if.** The request rate is noticeable with a large backlog.
+**Verified.** In Chrome with the dev fixtures: mails appeared in order on an empty page, summaries updated, and after a `Web` restart the page reconnected with "Show original" still open. **Not verified:** a large mailbox, a reverse proxy in front of `Web`, other browsers.
 
 **Sources.**
-- htmx polling: https://htmx.org/docs/#polling
+- htmx SSE extension: https://htmx.org/extensions/sse/
+- Server-sent events: https://html.spec.whatwg.org/multipage/server-sent-events.html
+- `http.ResponseController`: https://pkg.go.dev/net/http#ResponseController
 
 ## 2026-12-07: Web sends a content security policy
 

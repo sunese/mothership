@@ -11,22 +11,28 @@ import (
 // UIDVALIDITY and UID. None of the parts comes from mail content.
 var mailIDPattern = regexp.MustCompile(`^[a-z0-9]+-[0-9]+-[0-9]+$`)
 
-// summaryPoll says where and how often the page asks for a mail's summary
-// again. It is not ok when there is nothing to wait for, or when the id is not
-// of the expected form and so must not go into an htmx attribute.
-func summaryPoll(m inbox.Mail) (url, trigger string, ok bool) {
+const mailListID = "mail-list"
+
+// rowID is the element id of a mail's row. It is not ok when the mail id is not
+// of the expected form: it then goes into no attribute, and the row is not
+// updated while the page is open.
+func rowID(m inbox.Mail) (string, bool) {
+	return elementID("mail-", m)
+}
+
+func summaryID(m inbox.Mail) (string, bool) {
+	return elementID("summary-", m)
+}
+
+func originalID(m inbox.Mail) (string, bool) {
+	return elementID("original-", m)
+}
+
+func elementID(prefix string, m inbox.Mail) (string, bool) {
 	if !mailIDPattern.MatchString(m.ID) {
-		return "", "", false
+		return "", false
 	}
-	switch m.Summary.State {
-	case inbox.SummaryPending:
-		trigger = "every 5s"
-	case inbox.SummaryRunning:
-		trigger = "every 2s"
-	default:
-		return "", "", false
-	}
-	return "/mail/" + m.ID + "/summary", trigger, true
+	return prefix + m.ID, true
 }
 
 // MailSection is what the page shows of mail.

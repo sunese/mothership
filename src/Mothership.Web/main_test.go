@@ -1,10 +1,13 @@
 package main
 
 import (
+	"bufio"
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"mothership/web/events"
 	"mothership/web/inbox"
@@ -72,45 +75,105 @@ type readiness bool
 
 func (r readiness) Ready() bool { return bool(r) }
 
-func TestSummaryFragment(t *testing.T) {
-	in := inbox.New()
-	for eventType, value := range map[string]string{
-		events.MailCollectedType:  `{"mailId":"mail-7-42","subject":"Invoice","body":"Original text"}`,
-		events.MailSummarizedType: `{"mailId":"mail-7-42","summary":"<b>Pay</b> the invoice."}`,
-		events.MailSkippedType:    `{"mailId":"mail-7-43"}`,
-	} {
-		if err := in.Apply(eventType, []byte(value)); err != nil {
+// readMessage returns the event name and data of the next server-sent event,
+// failing on any line that is neither.
+func readMessage(t *testing.T, r *bufio.Reader) (event, data string) {
+	t.Helper()
+	var lines []string
+	for {
+		line, err := r.ReadString('\n')
+		if err != nil {
 			t.Fatal(err)
 		}
+		line = strings.TrimSuffix(line, "\n")
+		if strings.ContainsRune(line, '\r') {
+			t.Fatalf("carriage return in %q", line)
+		}
+		if line == "" {
+			return event, strings.Join(lines, "\n")
+		}
+		if name, ok := strings.CutPrefix(line, "event: "); ok {
+			event = name
+		} else if text, ok := strings.CutPrefix(line, "data: "); ok {
+			lines = append(lines, text)
+		} else {
+			t.Fatalf("unexpected line %q", line)
+		}
 	}
-	get := func(ready bool, path string) *httptest.ResponseRecorder {
-		rec := httptest.NewRecorder()
-		handler := newHandler(&mailSource{inbox: in, feed: readiness(ready)})
-		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
-		return rec
-	}
+}
 
-	rec := get(true, "/mail/mail-7-42/summary")
-	body := rec.Body.String()
-	if rec.Code != http.StatusOK || !strings.Contains(body, "&lt;b&gt;Pay&lt;/b&gt; the invoice.") {
-		t.Errorf("status %d, body %q; want the escaped summary", rec.Code, body)
+func apply(t *testing.T, in *inbox.Inbox, eventType, value string) {
+	t.Helper()
+	if err := in.Apply(eventType, []byte(value)); err != nil {
+		t.Fatal(err)
 	}
-	for _, unwanted := range []string{"<html", "Invoice", "Original text", "hx-"} {
-		if strings.Contains(body, unwanted) {
-			t.Errorf("fragment contains %q", unwanted)
+}
+
+func TestStreamSendsTheListThenEachChange(t *testing.T) {
+	in := inbox.New()
+	// Mail text that tries to add fields of its own to the event stream.
+	apply(t, in, events.MailCollectedType,
+		`{"mailId":"mail-7-42","subject":"Invoice\revent: forged","body":"One\r\nTwo\r\rid: 1","sentAt":"2026-11-01T00:00:00Z"}`)
+	server := httptest.NewServer(newHandler(&mailSource{inbox: in, feed: readiness(true)}))
+	defer server.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, server.URL+"/mail/stream", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, err := server.Client().Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	if got := response.Header.Get("Content-Type"); got != "text/event-stream" {
+		t.Errorf("Content-Type = %q", got)
+	}
+	messages := bufio.NewReader(response.Body)
+	expect := func(wants ...string) {
+		t.Helper()
+		event, data := readMessage(t, messages)
+		if event != "mail" {
+			t.Errorf("event = %q, want mail", event)
+		}
+		for _, want := range wants {
+			if !strings.Contains(data, want) {
+				t.Errorf("message does not contain %q: %q", want, data)
+			}
 		}
 	}
 
-	for path, want := range map[string]int{
-		"/mail/mail-7-43/summary": http.StatusNotFound,
-		"/mail/mail-7-99/summary": http.StatusNotFound,
-	} {
-		if got := get(true, path).Code; got != want {
-			t.Errorf("%s: status %d, want %d", path, got, want)
-		}
+	expect(`id="mail-list"`, `hx-swap-oob="true"`, "Invoice", "One\nTwo\n\nid: 1")
+
+	apply(t, in, events.MailCollectedType, `{"mailId":"mail-7-43","subject":"Later","sentAt":"2026-11-02T00:00:00Z"}`)
+	expect(`hx-swap-oob="beforebegin:#mail-mail-7-42"`, "Later")
+
+	apply(t, in, events.MailSummarizedType, `{"mailId":"mail-7-42","summary":"<b>Pay</b> it."}`)
+	expect(`id="summary-mail-7-42"`, "&lt;b&gt;Pay&lt;/b&gt; it.")
+}
+
+func TestStreamWaitsForTheReplay(t *testing.T) {
+	handler := newHandler(&mailSource{inbox: inbox.New(), feed: readiness(false)})
+	ctx, cancel := context.WithTimeout(context.Background(), 600*time.Millisecond)
+	defer cancel()
+	rec := httptest.NewRecorder()
+
+	handler.ServeHTTP(rec, httptest.NewRequestWithContext(ctx, http.MethodGet, "/mail/stream", nil))
+
+	if rec.Code != http.StatusOK || rec.Body.Len() != 0 {
+		t.Errorf("status %d, body %q; want an open stream with nothing sent", rec.Code, rec.Body)
 	}
-	if got := get(false, "/mail/mail-7-42/summary").Code; got != http.StatusServiceUnavailable {
-		t.Errorf("while replaying: status %d, want 503", got)
+}
+
+func TestStreamAnswersHeadWithoutStreaming(t *testing.T) {
+	handler := newHandler(&mailSource{inbox: inbox.New(), feed: readiness(true)})
+	rec := httptest.NewRecorder()
+
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodHead, "/mail/stream", nil))
+
+	if rec.Code != http.StatusOK || rec.Body.Len() != 0 {
+		t.Errorf("status %d, body %q; want headers only", rec.Code, rec.Body)
 	}
 }
 
