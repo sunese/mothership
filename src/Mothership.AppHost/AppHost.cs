@@ -1,7 +1,5 @@
 var builder = DistributedApplication.CreateBuilder(args);
 
-builder.AddDockerComposeEnvironment("env");
-
 // No data volume: every AppHost start begins with an empty log, so fixture changes show up
 // and earlier runs leave no duplicates.
 var kafka = builder.AddKafka("kafka")
@@ -16,33 +14,20 @@ var kafkaInit = builder.AddContainer("kafka-init", "apache/kafka", "4.2.2")
     .WithEnvironment("ConnectionStrings__kafka", kafka.Resource.InternalEndpoint.Property(EndpointProperty.HostAndPort))
     .WaitFor(kafka);
 
-var collector = builder.AddProject<Projects.Mothership_Collector>("collector")
-    .WithEnvironment("Imap__UseTls", "false")
-    .WithReference(kafka)
-    .WaitForCompletion(kafkaInit);
-
-if (builder.ExecutionContext.IsRunMode)
-{
-    var greenMail = builder.AddContainer("greenmail", "greenmail/standalone", "2.1.15")
+var greenMail = builder.AddContainer("greenmail", "greenmail/standalone", "2.1.15")
     .WithEnvironment("GREENMAIL_OPTS", "-Dgreenmail.setup.test.all -Dgreenmail.hostname=0.0.0.0 -Dgreenmail.auth.disabled -Dgreenmail.preload.dir=/greenmail-preload")
     .WithBindMount("../../dev/greenmail-data", "/greenmail-preload", isReadOnly: true)
     .WithEndpoint(targetPort: 3143, name: "imap", scheme: "tcp"); // greenmail.setup.test.all: plain IMAP on 3143
 
-    var greenMailImap = greenMail.GetEndpoint("imap");
+var greenMailImap = greenMail.GetEndpoint("imap");
 
-    collector
-        .WithEnvironment("Imap__Host", greenMailImap.Property(EndpointProperty.Host))
-        .WithEnvironment("Imap__Port", greenMailImap.Property(EndpointProperty.Port))
-        .WaitFor(greenMail);
-}
-else
-{
-    var imapHost = builder.AddParameter("imap-host");
-    var imapPort = builder.AddParameter("imap-port");
-    collector
-        .WithEnvironment("Imap__Host", imapHost)
-        .WithEnvironment("Imap__Port", imapPort);
-}
+var collector = builder.AddProject<Projects.Mothership_Collector>("collector")
+    .WithEnvironment("Imap__UseTls", "false")
+    .WithEnvironment("Imap__Host", greenMailImap.Property(EndpointProperty.Host))
+    .WithEnvironment("Imap__Port", greenMailImap.Property(EndpointProperty.Port))
+    .WithReference(kafka)
+    .WaitFor(greenMail)
+    .WaitForCompletion(kafkaInit);
 
 // Ollama runs natively on the host, not in a container: Docker on macOS has no GPU access.
 var summarizer = builder.AddProject<Projects.Mothership_Summarizer>("summarizer")
