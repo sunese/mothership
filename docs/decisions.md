@@ -95,7 +95,7 @@ Applies only when Ollama runs on the Docker host and containers cannot already r
 
 **Decision.**
 - `deploy/.env` names a generic IMAP server: `IMAP_HOST`, `IMAP_USERNAME`, `IMAP_PASSWORD` and `IMAP_CERTIFICATE_FINGERPRINT`, all needed to turn mail on (see "A source is on when its credentials are set"). `IMAP_PORT` defaults to 143, `MAIL_ACCOUNT_ID` to `mail`.
-- Proton Mail Bridge and its socket proxy (next entry) are an optional setup, described as a tip in `README.md`.
+- Proton Mail Bridge and its socket proxy (next entry) are an optional setup, described in `README.md`.
 
 **Why.** The collector only needs IMAP with STARTTLS and a pinned certificate. Nothing in it depends on Bridge.
 

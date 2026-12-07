@@ -9,7 +9,7 @@ Mail is the first source. Calendar, RSS feeds and others are planned (see `BACKL
 ## What you need
 
 - A Linux server with Docker Engine and Docker Compose 2.23.1 or later (`docker compose version`).
-- An IMAP server on your machine or local network that supports STARTTLS. Implicit TLS (port 993) is not supported. For Proton Mail, see [Tip: Proton Mail Bridge](#tip-proton-mail-bridge).
+- An IMAP server on your machine or local network that supports STARTTLS. Implicit TLS (port 993) is not supported. For Proton Mail, see [Proton Mail Bridge](#proton-mail-bridge).
 - [Ollama](https://ollama.com) 0.40 or later, preferably on the server or another machine on your local network. If you point `OLLAMA_ENDPOINT` outside it, your mail leaves your network, unencrypted if the URL is `http`. Mothership sends no API key.
 
 ## Set up
@@ -36,40 +36,9 @@ ollama pull qwen3.5:9b
 ollama pull pplx-decider-flash
 ```
 
-#### Let the containers reach Ollama
-
 If Ollama runs on another machine, set `OLLAMA_ENDPOINT` in `.env` (step 3) to its address, for example `http://192.168.1.20:11434`. Ollama there must listen on that address.
 
-If Ollama runs on the server, first test whether a container can reach it:
-
-```sh
-docker run --rm --add-host=host.docker.internal:host-gateway curlimages/curl --silent --show-error --max-time 5 http://host.docker.internal:11434/api/version
-```
-
-If it prints a version, there is nothing to do.
-
-If it fails, the usual reason is that Ollama listens only on `127.0.0.1`, its default. `deploy/systemd/` has a small systemd socket that forwards connections from Docker to Ollama, without changing Ollama or its `OLLAMA_HOST`. From the repository folder:
-
-```sh
-sudo cp deploy/systemd/ollama-docker.* /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now ollama-docker.socket
-```
-
-Then run the test again.
-
-The socket listens on `172.17.0.1:11434`, Docker's default bridge address, and forwards to `127.0.0.1:11434`. If either differs on your server (`ip -4 addr show docker0`, and your `OLLAMA_HOST`), edit the two files before copying them. Every container on the server can use Ollama through it.
-
-If the test still fails and the server runs a firewall, it must allow connections from Docker containers to port 11434.
-
-To remove the forwarder:
-
-```sh
-sudo systemctl disable --now ollama-docker.socket
-sudo systemctl stop ollama-docker.service
-sudo rm /etc/systemd/system/ollama-docker.*
-sudo systemctl daemon-reload
-```
+If Ollama runs on the server, the containers must be able to reach it: see [Ollama on the server](#ollama-on-the-server).
 
 ### 3. Fill in your settings
 
@@ -129,29 +98,59 @@ The overview page is published on port 8080 of every network interface of the se
 - **The page says no sources are turned on**: fill in a source's credentials in `.env`, then run `docker compose up -d`.
 - **The collector or summarizer shows as exited**: with mail off, both exit at once with code 0 and stay stopped. `docker compose logs collector` says "Mail is off".
 - **The collector stops at startup**: `docker compose logs collector` names the setting that is wrong. A certificate mismatch means the fingerprint in `.env` is not the server's.
-- **Mail shows no summary**: `docker compose logs summarizer`. Usually Ollama is not reachable from the containers (see [Let the containers reach Ollama](#let-the-containers-reach-ollama)), or a model is not pulled.
+- **Mail shows no summary**: `docker compose logs summarizer`. Usually Ollama is not reachable from the containers (see [Ollama on the server](#ollama-on-the-server)), or a model is not pulled.
 
-## Tip: Proton Mail Bridge
+## Services on the server's loopback address
 
-[Proton Mail Bridge](https://proton.me/mail/bridge) (paid Proton plan) gives a Proton Mail account an IMAP server on `127.0.0.1`. Containers cannot reach the server's loopback address, so `deploy/systemd/` has a small systemd socket that forwards connections from the Docker network to Bridge, without changing Bridge. It assumes Bridge runs as a systemd service named `proton-bridge.service`.
+Containers cannot reach a service that listens only on the server's `127.0.0.1`, as Ollama does by default and Proton Mail Bridge does. For each, `deploy/systemd/` has a small systemd socket that forwards connections from Docker to the service, without changing the service. Install only the ones you need.
+
+| Service | Files | Forwards `172.17.0.1` port | To `127.0.0.1` port |
+| --- | --- | --- | --- |
+| Ollama | `ollama-docker.*` | `11434` | `11434` |
+| Proton Mail Bridge | `proton-bridge-docker.*` | `1143` | `1143` |
+
+`172.17.0.1` is Docker's default bridge address. If it or a port differs on your server (`ip -4 addr show docker0`), edit the two files before copying them. Every container on the server can connect through a forwarder. If the server runs a firewall, it must allow connections from Docker containers to the forwarded port.
+
+To install one, download its two files and enable the socket. This is for Ollama; for Bridge, replace `ollama-docker` with `proton-bridge-docker`:
 
 ```sh
-curl -fsSLO https://raw.githubusercontent.com/sunese/mothership/main/deploy/systemd/proton-bridge-docker.socket
-curl -fsSLO https://raw.githubusercontent.com/sunese/mothership/main/deploy/systemd/proton-bridge-docker.service
-sudo cp proton-bridge-docker.* /etc/systemd/system/
+curl -fsSLO https://raw.githubusercontent.com/sunese/mothership/main/deploy/systemd/ollama-docker.socket
+curl -fsSLO https://raw.githubusercontent.com/sunese/mothership/main/deploy/systemd/ollama-docker.service
+sudo cp ollama-docker.* /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable --now proton-bridge-docker.socket
+sudo systemctl enable --now ollama-docker.socket
 ```
 
-The socket listens on `172.17.0.1:1143`, Docker's default bridge address, and forwards to Bridge's IMAP port `1143`. If either differs on your server (`ip -4 addr show docker0`, and `info` in `proton-bridge --cli`), edit the two files before copying them.
+To remove it:
+
+```sh
+sudo systemctl disable --now ollama-docker.socket
+sudo systemctl stop ollama-docker.service
+sudo rm /etc/systemd/system/ollama-docker.*
+sudo systemctl daemon-reload
+```
+
+Why it is set up this way is in `docs/decisions.md`.
+
+### Ollama on the server
+
+First test whether a container can already reach it:
+
+```sh
+docker run --rm --add-host=host.docker.internal:host-gateway curlimages/curl --silent --show-error --max-time 5 http://host.docker.internal:11434/api/version
+```
+
+If it prints a version, there is nothing to do. If it fails, install the Ollama forwarder and run the test again. Ollama's `OLLAMA_HOST` stays as it is; if it uses another port, change the port in both files.
+
+### Proton Mail Bridge
+
+[Proton Mail Bridge](https://proton.me/mail/bridge) (paid Proton plan) gives a Proton Mail account an IMAP server on `127.0.0.1`. Install its forwarder, which assumes Bridge runs as a systemd service named `proton-bridge.service`. `info` in `proton-bridge --cli` shows Bridge's IMAP port.
 
 Then, in `.env`:
 
 - `IMAP_HOST=host.docker.internal` and `IMAP_PORT=1143`.
 - `IMAP_USERNAME` and `IMAP_PASSWORD`: the IMAP credentials Bridge shows (run `proton-bridge --cli`, then `info`). This is not your Proton account password.
 - `IMAP_CERTIFICATE_FINGERPRINT`: run the `openssl` command above on the server with `127.0.0.1:1143`.
-
-Why it is set up this way is in `docs/decisions.md`.
 
 ## Build from source
 
