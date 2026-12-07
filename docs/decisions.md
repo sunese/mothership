@@ -2,6 +2,26 @@
 
 Newest first. Removed and superseded decisions are in git history.
 
+## 2026-12-07: Collector can skip mails before a date
+
+**Decision.**
+- `Imap__Since` (`MAIL_SINCE` in Compose), optional, `yyyy-MM-dd`. Mails whose internal date is before it are not collected. Unset or empty means no limit.
+- It applies to every search, with or without a checkpoint, so setting it also cuts short a backlog that is being collected.
+- Skipped mails leave no event: they are never fetched.
+
+**Why.** The first run collects every unread mail, which in an old inbox can be far more than is worth summarizing.
+
+**Known gaps.**
+- An older mail moved into the inbox keeps its internal date on most servers and is then not collected.
+- Mails already in the log stay there.
+- Moving the date earlier does not collect mails below the checkpoint.
+
+**Not verified.** A real IMAP server.
+
+**Sources.**
+- `SINCE`: https://www.rfc-editor.org/rfc/rfc9051#section-6.4.4
+- `SearchQuery.DeliveredAfter`: https://mimekit.net/docs/html/M_MailKit_Search_SearchQuery_DeliveredAfter.htm
+
 ## 2026-12-07: The default decision model is nimble
 
 **Decision.** The default decision model, in dev and in Compose, is `nimble:9b-q4_K_M` (Bespoke Labs, 9B, built on Qwen3.5-9B, Apache 2.0, 5.6 GB, GGUF).
@@ -504,6 +524,8 @@ The 9b summaries are also more complete: date, time and deadline for the dinner,
 **Verified.** Unit tests for the mail id, both events' serialization, sender extraction and the account id rule. In the AppHost with a 1000-byte limit, two fixtures were recorded as `MailSkipped`, the other four as `MailCollected`. **Not verified:** a server that reports no size, the real Proton Bridge.
 
 ## 2026-11-21: Collector publishes MailCollected and keeps a checkpoint
+
+(Since "Collector can skip mails before a date", the searches below can also be limited by date.)
 
 **Decision.**
 - `MailCollected` and `MailSkipped` live in `Mothership.Contracts` with the topic and header names. Record key is the mail id, headers `event-type` and `event-id` (`<mailId>.collected`). Correlation id is the mail id; causation id is the event's own id.

@@ -1,4 +1,5 @@
 using MailKit;
+using MailKit.Search;
 using Mothership.Collector.Imap;
 
 namespace Mothership.Collector.Tests.Imap;
@@ -20,5 +21,19 @@ public class ImapServiceTests
         UniqueId[] found = [new(7, 5)];
 
         Assert.Empty(ImapService.After(found, 5));
+    }
+
+    [Fact]
+    public void Leaves_the_search_unchanged_without_a_since_date() =>
+        Assert.Same(SearchQuery.NotSeen, ImapService.Since(SearchQuery.NotSeen, null));
+
+    [Fact]
+    public void Adds_the_since_date_to_the_search()
+    {
+        var query = Assert.IsType<BinarySearchQuery>(ImapService.Since(SearchQuery.NotSeen, new DateOnly(2026, 12, 1)));
+
+        var date = Assert.IsType<DateSearchQuery>(query.Right);
+        Assert.Equal(SearchTerm.DeliveredAfter, date.Term);
+        Assert.Equal(new DateTime(2026, 12, 1), date.Date);
     }
 }

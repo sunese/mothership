@@ -32,4 +32,10 @@ public class ImapOptions
     /// Defaults to 25 MiB.
     /// </summary>
     public long MaxMessageBytes { get; set; } = 25 * 1024 * 1024;
+
+    /// <summary>
+    /// Mails the server received before this date (yyyy-MM-dd) are not collected.
+    /// Unset means no date limit.
+    /// </summary>
+    public DateOnly? Since { get; set; }
 }

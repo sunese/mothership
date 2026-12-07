@@ -34,8 +34,8 @@ public class ImapService(IOptions<ImapOptions> options, ILogger<ImapService> log
         IList<UniqueId> uids;
         if (checkpoint is not null && checkpoint.UidValidity == uidValidity)
         {
-            var found = await client.Inbox.SearchAsync(
-                SearchQuery.Uids(new UniqueIdRange(uidValidity, checkpoint.LastUid + 1, uint.MaxValue)), ct);
+            var newer = SearchQuery.Uids(new UniqueIdRange(uidValidity, checkpoint.LastUid + 1, uint.MaxValue));
+            var found = await client.Inbox.SearchAsync(Since(newer, imapSettings.Since), ct);
             uids = After(found, checkpoint.LastUid);
         }
         else
@@ -46,7 +46,7 @@ public class ImapService(IOptions<ImapOptions> options, ILogger<ImapService> log
                     "UIDVALIDITY changed from {Old} to {New}. Collecting unread mails again; they get new mail ids.",
                     checkpoint.UidValidity, uidValidity);
             }
-            uids = await client.Inbox.SearchAsync(SearchQuery.NotSeen, ct);
+            uids = await client.Inbox.SearchAsync(Since(SearchQuery.NotSeen, imapSettings.Since), ct);
         }
 
         if (uids.Count == 0)
@@ -92,6 +92,13 @@ public class ImapService(IOptions<ImapOptions> options, ILogger<ImapService> log
                 Attachments: attachments);
         }
     }
+
+    /// <summary>
+    /// Narrows <paramref name="query"/> to mails whose internal date is on or after
+    /// <paramref name="since"/> (IMAP <c>SINCE</c>, RFC 9051, section 6.4.4).
+    /// </summary>
+    internal static SearchQuery Since(SearchQuery query, DateOnly? since) =>
+        since is { } date ? query.And(SearchQuery.DeliveredAfter(date.ToDateTime(TimeOnly.MinValue))) : query;
 
     /// <summary>
     /// Keeps the UIDs above <paramref name="lastUid"/>. A search for <c>n:*</c> always matches the
