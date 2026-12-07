@@ -123,6 +123,29 @@ Applies only when Ollama runs on the Docker host and containers cannot already r
 - Interpolation (`${VAR:+replacement}`): https://docs.docker.com/reference/compose-file/interpolation/
 - Restart policies: https://docs.docker.com/reference/compose-file/services/#restart
 
+## 2026-12-07: The deployment includes a standalone Aspire dashboard
+
+**Decision.**
+- `deploy/compose.yaml` runs `mcr.microsoft.com/aspire/dashboard:17.0.0`, and the collector and summarizer export to it over OTLP/gRPC.
+- Only the UI port is published, on every interface by default (`MOTHERSHIP_DASHBOARD_PORT`). OTLP is unauthenticated and reachable inside the Compose network only.
+- UI login uses the dashboard's default browser token, generated at each start and printed in its log. No token is configured, so there is no new secret.
+- Usage telemetry to Microsoft and the telemetry HTTP API are off.
+- Telemetry is kept in memory only.
+
+**Why.** The owner wants to see logs, traces and metrics on the server. The apps already export OTLP, and the dashboard is one container without storage. This is not Aspire's publish or deploy feature, and no app references an Aspire package.
+
+**Consequences.**
+- The dashboard is a second published port. It is served over `http`.
+- Anyone with access to the server's Docker logs can read the token.
+- `Web` has no telemetry, so it does not appear.
+
+**Verified.** With Compose on Docker Desktop for macOS and an unreachable IMAP host: token login works, the collector's logs and traces and the summarizer's metrics appear, and the telemetry API answers 404. **Not verified:** Linux, access from another machine, a collected and summarized mail in this setup.
+
+**Sources.**
+- Standalone dashboard: https://aspire.dev/dashboard/standalone/
+- Configuration: https://aspire.dev/dashboard/configuration/
+- Security: https://aspire.dev/dashboard/security-considerations/
+
 ## 2026-12-07: Endpoints are the owner's choice
 
 **Decision.**
