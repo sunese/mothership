@@ -2,6 +2,36 @@
 
 Newest first. Removed and superseded decisions are in git history.
 
+## 2026-12-07: One Dockerfile per app, one hand-written Compose file
+
+**Decision.**
+- Each app has its own `Dockerfile` next to its project. `deploy/compose.yaml` is the only Compose file and defines Kafka, `kafka-init` and the apps.
+- C# images are built with the repository root as build context, because the apps reference `Mothership.Contracts`. The root `.dockerignore` keeps build output, tests, env files and local state out of the context.
+- C# images build on `mcr.microsoft.com/dotnet/sdk:11.0` and run on `mcr.microsoft.com/dotnet/runtime:11.0` as `USER $APP_UID` (1654).
+- Kafka is not published to the host. Only containers on the Compose network reach it. Topic auto-creation is off.
+- Kafka sets every required property, because setting any `KAFKA_*` variable drops all image defaults. `KAFKA_LOG_DIRS` is `/var/lib/kafka/data` on the `kafka-data` volume (the image default is under `/tmp`).
+- The secrets folder comes from `MOTHERSHIP_SECRETS_DIR`, which has no default. Compose refuses to start without it.
+- Each app reads its settings from `deploy/<app>.env`, copied from `deploy/<app>.env.example`.
+
+**Why.** A Dockerfile describes one app and is built and checked on its own. The Compose file is the one picture of the deployment. Splitting it with `include:` would share one namespace for networks, volumes and secrets anyway, and Kafka is shared by every app.
+
+**Verified.** On Docker Desktop 29.1.3 (arm64) with Compose v2.40.3, using a test-only override that added GreenMail:
+- The collector image builds and runs as UID 1654.
+- It reads both secret files and appends `MailCollected` events.
+- A secret file wins over an invalid `Imap__Password` environment variable in the same container.
+- With `DOTNET_ENVIRONMENT=Production` and `Imap__UseTls=false`, startup fails.
+- Without `MOTHERSHIP_SECRETS_DIR`, `docker compose config` fails.
+
+**Not verified.**
+- Linux Docker Engine. Docker Desktop's file sharing showed the secret files as owned by 1654 although the host owner was the developer, so on Linux the owner and mode must be checked again.
+- A real Proton Bridge, TLS and the certificate fingerprint.
+- An amd64 build.
+
+**Sources.**
+- .NET sample Dockerfile: https://github.com/dotnet/dotnet-docker/blob/main/samples/ConsoleApp/Dockerfile.ubuntu
+- Kafka image configuration: https://github.com/apache/kafka/blob/trunk/docker/examples/README.md and https://hub.docker.com/r/apache/kafka
+- Compose file reference: https://docs.docker.com/reference/compose-file/ (secrets, interpolation, `env_file`, `depends_on`)
+
 ## 2026-12-07: Mail is the first source; each source is its own collector app
 
 **Decision.**
@@ -32,7 +62,7 @@ Newest first. Removed and superseded decisions are in git history.
 
 **Verified.** With Docker Compose v5.7.1 and `mcr.microsoft.com/dotnet/runtime:11.0` running as `1654:1654`, a `0400` secret file targeted at `Imap__Password` is read. Without it, startup fails with `Imap__Password is required.` Unit tests cover precedence over an earlier source, a missing directory and an unreadable file.
 
-**Not verified.** Precedence over an environment variable set in the same container. The repo's own Compose file and Dockerfiles, which do not exist yet. Whether `Program.cs` calls `AddSecretFiles`, since the integration tests start the collector without `/run/secrets`.
+**Not verified.** Precedence over an environment variable set in the same container, and whether `Program.cs` calls `AddSecretFiles`, were verified later with `deploy/compose.yaml` (see the entry above).
 
 **Sources.**
 - Key-per-file provider: https://learn.microsoft.com/dotnet/core/extensions/configuration-providers#key-per-file-configuration-provider
