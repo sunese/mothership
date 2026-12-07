@@ -1,4 +1,4 @@
-# Builds the app images for linux/amd64 and linux/arm64. Pull requests only build them.
+# Builds the collector, summarizer and web images for linux/amd64 and linux/arm64. Pull requests only build them.
 # Pushes to main and version tags (v1.2.3) also publish them to ghcr.io:
 #   main   -> latest, sha-<short sha>
 #   v1.2.3 -> 1.2.3, 1.2
@@ -35,9 +35,6 @@ jobs:
           - name: web
             context: src/Mothership.Web
             file: src/Mothership.Web/Dockerfile
-          - name: kafka-init
-            context: deploy/kafka-init
-            file: deploy/kafka-init/Dockerfile
     steps:
       - name: Check out
         uses: actions/checkout@v6

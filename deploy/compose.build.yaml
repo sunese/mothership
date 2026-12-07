@@ -6,11 +6,6 @@
 # https://docs.docker.com/compose/how-tos/multiple-compose-files/merge/
 
 services:
-  kafka-init:
-    build:
-      context: kafka-init
-    pull_policy: build
-
   collector:
     build:
       context: ..
