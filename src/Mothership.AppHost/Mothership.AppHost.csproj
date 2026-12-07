@@ -9,7 +9,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Aspire.Hosting.Docker" Version="17.0.1" />
     <PackageReference Include="Aspire.Hosting.Go" Version="17.0.1" />
     <PackageReference Include="Aspire.Hosting.Kafka" Version="17.0.1" />
   </ItemGroup>
