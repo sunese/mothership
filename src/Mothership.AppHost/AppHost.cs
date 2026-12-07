@@ -32,6 +32,7 @@ var collector = builder.AddProject<Projects.Mothership_Collector>("collector")
 // Ollama runs natively on the host, not in a container: Docker on macOS has no GPU access.
 var summarizer = builder.AddProject<Projects.Mothership_Summarizer>("summarizer")
     .WithReference(kafka)
+    .WithEnvironment("Mail__Enabled", "true")
     .WithEnvironment("Llm__Endpoint", "http://localhost:11434")
     .WithEnvironment("Llm__Model", "qwen3.5:9b")
     .WithEnvironment("Llm__DecisionModel", "pplx-decider-flash")
@@ -49,6 +50,7 @@ var web = builder.AddExecutable("web-templ", "go", "../Mothership.Web",
         "--watch-pattern=(.+\\.go$)|(.+\\.templ$)|(.+_templ\\.txt$)|(.+static/css/app\\.css$)")
     .WithEnvironment("DEV", "1")
     .WithEnvironment("ADDR", "localhost:8080")
+    .WithEnvironment("Mail__Enabled", "true")
     .WithHttpEndpoint(port: 7331, name: "http", isProxied: false)
     .WithReference(kafka)
     .WaitForCompletion(kafkaInit);

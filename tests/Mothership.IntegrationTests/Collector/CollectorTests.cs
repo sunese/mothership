@@ -223,6 +223,25 @@ public sealed class CollectorTests(KafkaFixture kafka) : IClassFixture<KafkaFixt
         Assert.Empty(OurEvents());
     }
 
+    [Fact]
+    public async Task Exits_without_connecting_when_no_credentials_are_set()
+    {
+        // A closed port: the collector would exit with an error if it tried to connect.
+        await using var collector = AppProcess.Start(TestPaths.CollectorDll, new Dictionary<string, string>
+        {
+            ["DOTNET_ENVIRONMENT"] = "Production",
+            ["ConnectionStrings__kafka"] = kafka.BootstrapServers,
+            ["Imap__AccountId"] = account,
+            ["Imap__Host"] = "127.0.0.1",
+            ["Imap__Port"] = ClosedPort().ToString(),
+            ["Imap__Username"] = "",
+        });
+
+        Assert.Equal(0, await collector.WaitForExitAsync());
+        Assert.Contains("Mail is off", collector.Output);
+        Assert.Empty(OurEvents());
+    }
+
     /// <summary>A loopback port nothing listens on.</summary>
     private static int ClosedPort()
     {

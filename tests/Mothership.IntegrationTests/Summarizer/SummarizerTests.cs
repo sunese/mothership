@@ -22,6 +22,7 @@ public sealed class SummarizerTests(KafkaFixture kafka) : IClassFixture<KafkaFix
         {
             ["DOTNET_ENVIRONMENT"] = "Production",
             ["ConnectionStrings__kafka"] = kafka.BootstrapServers,
+            ["Mail__Enabled"] = "true",
             ["Llm__Endpoint"] = endpoint,
             ["Llm__Model"] = Model,
             ["Llm__DecisionModel"] = DecisionModel,
@@ -225,6 +226,27 @@ public sealed class SummarizerTests(KafkaFixture kafka) : IClassFixture<KafkaFix
 
         Assert.NotEqual(0, exitCode);
         Assert.Contains("must resolve only to loopback or private network addresses", summarizer.Output);
+    }
+
+    [Fact]
+    public async Task Exits_without_summarizing_when_mail_is_off()
+    {
+        await using var stub = await StubOllama.StartAsync();
+        var collected = TestEvents.Collected(TestEvents.NewMailId());
+        await kafka.ProduceEventAsync(collected);
+
+        await using var summarizer = AppProcess.Start(TestPaths.SummarizerDll, new Dictionary<string, string>
+        {
+            ["DOTNET_ENVIRONMENT"] = "Production",
+            ["ConnectionStrings__kafka"] = kafka.BootstrapServers,
+            ["Llm__Endpoint"] = stub.Endpoint,
+            ["Llm__Model"] = Model,
+            ["Llm__DecisionModel"] = DecisionModel,
+        });
+
+        Assert.Equal(0, await summarizer.WaitForExitAsync());
+        Assert.Contains("Mail is off", summarizer.Output);
+        Assert.Empty(stub.Requests);
     }
 
     /// <summary>A loopback port nothing listens on.</summary>

@@ -60,10 +60,10 @@ services:
       DOTNET_ENVIRONMENT: Production
       ConnectionStrings__kafka: kafka:9092
       Imap__AccountId: ${MAIL_ACCOUNT_ID:-mail}
-      Imap__Host: ${IMAP_HOST:?Set IMAP_HOST in .env}
+      Imap__Host: ${IMAP_HOST:-}
       Imap__Port: ${IMAP_PORT:-143}
       Imap__UseTls: "true"
-      Imap__CertificateFingerprint: ${IMAP_CERTIFICATE_FINGERPRINT:?Set IMAP_CERTIFICATE_FINGERPRINT in .env}
+      Imap__CertificateFingerprint: ${IMAP_CERTIFICATE_FINGERPRINT:-}
       Imap__PollingIntervalSeconds: ${MAIL_POLLING_INTERVAL_SECONDS:-60}
     # Lets Imap__Host name an IMAP server on the Docker host as host.docker.internal.
     extra_hosts:
@@ -84,7 +84,8 @@ services:
     depends_on:
       kafka-init:
         condition: service_completed_successfully
-    restart: unless-stopped
+    # Without credentials the collector exits with code 0 and stays stopped.
+    restart: on-failure
 
   summarizer:
     build:
@@ -94,6 +95,8 @@ services:
     environment:
       DOTNET_ENVIRONMENT: Production
       ConnectionStrings__kafka: kafka:9092
+      # true when IMAP_USERNAME has a value, otherwise empty (mail off).
+      Mail__Enabled: ${IMAP_USERNAME:+true}
       Llm__Endpoint: ${OLLAMA_ENDPOINT:-http://host.docker.internal:11434}
       Llm__Model: ${OLLAMA_MODEL:-qwen3.5:9b}
       Llm__DecisionModel: ${OLLAMA_DECISION_MODEL:-pplx-decider-flash}
@@ -103,7 +106,8 @@ services:
     depends_on:
       kafka-init:
         condition: service_completed_successfully
-    restart: unless-stopped
+    # With mail off the summarizer exits with code 0 and stays stopped.
+    restart: on-failure
 
   web:
     build:
@@ -112,6 +116,7 @@ services:
     environment:
       ADDR: 0.0.0.0:8080
       ConnectionStrings__kafka: kafka:9092
+      Mail__Enabled: ${IMAP_USERNAME:+true}
     ports:
       - ${MOTHERSHIP_WEB_PORT:-8080}:8080
     depends_on:
@@ -122,8 +127,8 @@ services:
   # The notifier has an image (src/Mothership.Notifier/Dockerfile) but no service yet:
   # it does nothing until its phase is built.
 
-# Sourced from .env. If a variable is unset, Compose does not start the collector. If it is
-# empty, the collector fails its startup check.
+# Sourced from .env. If a variable is empty, Compose creates no secret file; with both empty,
+# mail is off. If a variable is unset (its line removed from .env), Compose refuses to start.
 # https://docs.docker.com/reference/compose-file/secrets/
 secrets:
   imap-username:

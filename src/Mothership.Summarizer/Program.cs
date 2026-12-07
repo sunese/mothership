@@ -17,6 +17,15 @@ using OpenTelemetry.Trace;
 
 var builder = Host.CreateApplicationBuilder(args);
 
+// The summarizer handles mail only, so with mail off it has nothing to do.
+if (!MailSwitch.IsOn(builder.Configuration))
+{
+    using var off = builder.Build();
+    off.Services.GetRequiredService<ILogger<Program>>()
+        .LogInformation("Mail is off: Mail__Enabled is not true. Exiting.");
+    return;
+}
+
 builder.Services.AddOptions<LlmOptions>()
     .Bind(builder.Configuration.GetRequiredSection("Llm"))
     .ValidateOnStart();

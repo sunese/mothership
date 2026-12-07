@@ -3,10 +3,12 @@ package main
 import (
 	"context"
 	"embed"
+	"fmt"
 	"io/fs"
 	"log"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 
 	"mothership/web/events"
@@ -21,8 +23,32 @@ import (
 //go:embed static
 var embedded embed.FS
 
+// mailSource is the mail read model and the feed that fills it.
+type mailSource struct {
+	inbox *inbox.Inbox
+	feed  *feed.Feed
+}
+
 func main() {
 	addr := env("ADDR", "localhost:8080")
+	mailOn, err := enabled("Mail__Enabled")
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	var mail *mailSource
+	if mailOn {
+		mail = startMail(context.Background())
+	} else {
+		log.Print("mail is off: Mail__Enabled is not true")
+	}
+
+	log.Printf("listening on http://%s", addr)
+	log.Fatal(http.ListenAndServe(addr, newHandler(mail)))
+}
+
+// startMail replays mail.events into a new Inbox and keeps following it.
+func startMail(ctx context.Context) *mailSource {
 	brokers := os.Getenv("ConnectionStrings__kafka")
 	if brokers == "" {
 		log.Fatal("ConnectionStrings__kafka is not set")
@@ -37,23 +63,20 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	defer client.Close()
 
-	ctx := context.Background()
-	mail := inbox.New()
-	mailFeed, err := feed.New(ctx, client, mail)
+	in := inbox.New()
+	mailFeed, err := feed.New(ctx, client, in)
 	if err != nil {
 		log.Fatal(err)
 	}
 	go func() {
 		log.Fatal(mailFeed.Run(ctx))
 	}()
-
-	log.Printf("listening on http://%s", addr)
-	log.Fatal(http.ListenAndServe(addr, newHandler(mail, mailFeed)))
+	return &mailSource{inbox: in, feed: mailFeed}
 }
 
-func newHandler(mail *inbox.Inbox, mailFeed *feed.Feed) http.Handler {
+// newHandler serves the page. mail is nil when mail is off.
+func newHandler(mail *mailSource) http.Handler {
 	mux := http.NewServeMux()
 
 	// DEV serves assets from disk so CSS changes show up without a rebuild.
@@ -68,7 +91,11 @@ func newHandler(mail *inbox.Inbox, mailFeed *feed.Feed) http.Handler {
 	mux.Handle("GET /static/", static)
 
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
-		render(w, r, views.Home(mail.Mails(), mailFeed.Ready()))
+		var mailSection *views.MailSection
+		if mail != nil {
+			mailSection = &views.MailSection{Mails: mail.inbox.Mails(), Ready: mail.feed.Ready()}
+		}
+		render(w, r, views.Home(mailSection))
 	})
 
 	return mux
@@ -94,4 +121,18 @@ func env(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+// enabled reads a source switch: "true" turns the source on; unset, empty or
+// "false" leaves it off. Any other value is an error, so a typo fails startup
+// instead of silently hiding the source.
+func enabled(key string) (bool, error) {
+	switch v := os.Getenv(key); strings.ToLower(v) {
+	case "true":
+		return true, nil
+	case "", "false":
+		return false, nil
+	default:
+		return false, fmt.Errorf("%s must be true, false or empty, not %s", key, strconv.Quote(v))
+	}
 }

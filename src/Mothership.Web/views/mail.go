@@ -6,6 +6,13 @@ import (
 	"mothership/web/inbox"
 )
 
+// MailSection is what the page shows of mail.
+type MailSection struct {
+	Mails []inbox.Mail
+	// Ready reports whether the replay of the event log has caught up.
+	Ready bool
+}
+
 func subjectText(m inbox.Mail) string {
 	if m.Subject == "" {
 		return "(no subject)"

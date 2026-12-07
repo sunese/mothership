@@ -40,7 +40,9 @@ cp .env.example .env
 chmod 600 .env
 ```
 
-Open `.env` and fill in four values:
+Open `.env`. A source is on when its credentials are filled in, and off when they are empty. A source that is off is not read, processed or shown. Keep the lines, even when empty: Compose refuses to start if one is missing.
+
+To turn mail on, fill in four values:
 
 - `IMAP_HOST`: the IMAP server's host name or address, as seen from a container. `host.docker.internal` is the Docker host.
 - `IMAP_USERNAME` and `IMAP_PASSWORD`: the IMAP credentials.
@@ -83,8 +85,9 @@ The overview page is published on port 8080 of every network interface of the se
 
 ## Troubleshooting
 
-- **`required variable IMAP_HOST is missing a value`** (or `IMAP_CERTIFICATE_FINGERPRINT`): `.env` is missing or incomplete. Run `docker compose` from the `deploy` folder.
-- **`environment variable "IMAP_PASSWORD" required by secret ... is not set`**: fill in `IMAP_USERNAME` and `IMAP_PASSWORD` in `.env`.
+- **`environment variable "IMAP_PASSWORD" required by secret ... is not set`**: `.env` is missing or a line was removed. Run `docker compose` from the `deploy` folder, and keep `IMAP_USERNAME=` and `IMAP_PASSWORD=` in `.env`, empty if mail is off.
+- **The page says no sources are turned on**: fill in a source's credentials in `.env`, then run `docker compose up -d`.
+- **The collector or summarizer shows as exited**: with mail off, both exit at once with code 0 and stay stopped. `docker compose logs collector` says "Mail is off".
 - **The collector stops at startup**: `docker compose logs collector` names the setting that is wrong. A certificate mismatch means the fingerprint in `.env` is not the server's.
 - **Mail shows no summary**: `docker compose logs summarizer`. Usually Ollama is not reachable from the containers, or a model is not pulled.
 
