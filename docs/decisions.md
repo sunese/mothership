@@ -475,7 +475,7 @@ The 9b summaries are also more complete: date, time and deadline for the dinner,
 - No Aspire `ServiceDefaults` project. It targets ASP.NET Core and would be a shared project between independent apps.
 - Source and meter names are the app's assembly name (for example `Mothership.Collector`).
 - Collector spans: `load checkpoint`, `poll inbox` per poll, `collect mail` per mail (attribute `mothership.mail.id`), and a producer span `send {topic}` per Kafka record with the Kafka messaging attributes from the semantic conventions. Metric `mothership.collector.events.published`, tagged with `mothership.event.type`.
-- MailKit's IMAP metrics (meter `mailkit.net.imap`) are exported. MailKit's spans are not, because their attributes are not documented.
+- MailKit's telemetry is not enabled. With its IMAP metrics on and exported, MailKit 5.0.0 throws a `NullReferenceException` when disposing a client that failed to connect, which replaces the real error (`ClientMetrics.GetTags`: https://github.com/jstedfast/MailKit/blob/master/MailKit/Net/ClientMetrics.cs). MailKit's spans have undocumented attributes.
 - Records on `mail.events` carry W3C trace context headers (`traceparent`, optionally `tracestate`) when a span is recorded. They are optional telemetry, not part of the event contract. Because the log is replayed, consumers add the producer's context as a span link, not as the parent.
 - Telemetry carries ids, event types, topics and counts. No subject, sender or body.
 - Not covered: Confluent.Kafka has no OpenTelemetry instrumentation. The Summarizer, Notifier and Web have no telemetry yet; the Go frontend needs the OpenTelemetry Go SDK and `.WithOtlpExporter()` on its AppHost resource.

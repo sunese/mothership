@@ -62,12 +62,10 @@ builder.Logging.AddOpenTelemetry(logging =>
     logging.IncludeFormattedMessage = true;
     logging.IncludeScopes = true;
 });
-MailKit.Telemetry.ImapClient.Configure();
 var openTelemetry = builder.Services.AddOpenTelemetry()
     .WithTracing(tracing => tracing.AddSource(CollectorTelemetry.Name))
     .WithMetrics(metrics => metrics
         .AddMeter(CollectorTelemetry.Name)
-        .AddMeter(MailKit.Telemetry.ImapClient.MeterName)
         .AddRuntimeInstrumentation());
 if (!string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]))
 {
