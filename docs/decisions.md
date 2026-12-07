@@ -5,26 +5,28 @@ Newest first. Removed and superseded decisions are in git history.
 ## 2026-12-07: Compose runs published images; building from source is an override
 
 **Decision.**
-- A GitHub Actions workflow (`.github/workflows/publish-images.yml`) builds the collector, summarizer, `Web` and `kafka-init` images for linux/amd64 and linux/arm64. Pull requests only build them. Pushes to `main` publish them to `ghcr.io/sunese/mothership-<app>` as `latest` and `sha-<short sha>`; version tags `vX.Y.Z` publish `X.Y.Z` and `X.Y`.
+- A GitHub Actions workflow (`.github/workflows/publish-images.yml`) builds the collector, summarizer and `Web` images for linux/amd64 and linux/arm64. Pull requests only build them. Pushes to `main` publish them to `ghcr.io/sunese/mothership-<app>` as `latest` and `sha-<short sha>`; version tags `vX.Y.Z` publish `X.Y.Z` and `X.Y`.
 - `deploy/compose.yaml` uses only these images, with the tag `${MOTHERSHIP_VERSION:-latest}`. A user needs `compose.yaml` and `.env.example`, not the repository.
-- `deploy/compose.build.yaml` adds `build:` and `pull_policy: build` to the four services. `docker compose -f compose.yaml -f compose.build.yaml up -d` builds from source, as before.
-- `kafka-init` is an image (`deploy/kafka-init/Dockerfile`: `apache/kafka:4.2.2` plus `create-topics.sh`) instead of a bind mount of the script. The AppHost and integration tests still mount the script.
-- The workflow logs in with `GITHUB_TOKEN` and has `packages: write` only in the image job. No QEMU: the Dockerfiles cross-compile on the build platform, and `kafka-init` runs no commands at build time.
+- `deploy/compose.build.yaml` adds `build:` and `pull_policy: build` to the three app services. `docker compose -f compose.yaml -f compose.build.yaml up -d` builds from source, as before.
+- `kafka-init` runs `apache/kafka:4.2.2` with `create-topics.sh` mounted from a Compose config with inline `content` (Compose 2.23.1 or later), instead of a bind mount of the file. `compose.yaml` holds a copy of `deploy/kafka-init/create-topics.sh`, with `$` written as `$$`; the AppHost and integration tests still use the file. Both must be changed together.
+- The workflow logs in with `GITHUB_TOKEN` and has `packages: write` only in the image job. No QEMU: the Dockerfiles cross-compile on the build platform.
 - Build cache: GitHub Actions cache (`type=gha`), one scope per image, because builds in the same scope overwrite each other's cache.
 
-**Why.** A new user downloads two files and runs `docker compose up -d`: no clone, no .NET or Go build on the server. The override keeps one Compose file as the picture of the deployment; it changes only where the images come from. `latest` follows `main`, so the `compose.yaml` on `main` and the `latest` images match.
+**Why.** A new user downloads two files and runs `docker compose up -d`: no clone, no .NET or Go build on the server. An inline script saves the user a download and the project a fourth image, at the cost of a copy to keep in step. The override keeps one Compose file as the picture of the deployment; it changes only where the images come from. `latest` follows `main`, so the `compose.yaml` on `main` and the `latest` images match.
 
 **Consequences.**
 - Each package on ghcr.io is private when first published. It must be made public once per package (package settings), or users must log in to ghcr.io. The README's download URLs need the repository to be public.
 - Updating is `docker compose pull`, after downloading `compose.yaml` again.
 
-**Verified.** On Docker Desktop 29.1.3 (arm64): `docker compose config` resolves the four ghcr.io images, and with the override shows the merged `build:` sections. The override built all four images and the stack started with mail off; `kafka-init` created the three topics and the overview page answered 200. **Not verified:** the workflow itself (it first runs on this pull request), publishing to ghcr.io, pulling the published images, the amd64 images, Linux Docker Engine.
+**Verified.** On Docker Desktop 29.1.3 (arm64): `docker compose config` resolves the three ghcr.io images, and with the override shows the merged `build:` sections. The override built the images and the stack started with mail off; the overview page answered 200. `kafka-init` from the inline config created the three topics, and the mounted file was identical to `create-topics.sh`. **Not verified:** the workflow itself (it first runs on this pull request), publishing to ghcr.io, pulling the published images, the amd64 images, Linux Docker Engine.
 
 **References.**
 - Publishing images with GitHub Actions: https://docs.github.com/en/actions/tutorials/publish-packages/publish-docker-images
 - Package visibility: https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility
 - Actions: https://github.com/docker/build-push-action (v7), https://github.com/docker/metadata-action (v6), https://github.com/docker/login-action (v4), https://github.com/docker/setup-buildx-action (v4), https://github.com/actions/checkout (v6)
 - GitHub Actions cache backend: https://docs.docker.com/build/cache/backends/gha/
+- Configs with inline `content`: https://docs.docker.com/reference/compose-file/configs/
+- Literal `$` (`$$`): https://docs.docker.com/reference/compose-file/interpolation/
 - `pull_policy`: https://docs.docker.com/reference/compose-file/services/#pull_policy
 - Merging Compose files: https://docs.docker.com/compose/how-tos/multiple-compose-files/merge/
 

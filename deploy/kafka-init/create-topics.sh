@@ -2,6 +2,7 @@
 # Creates Mothership's Kafka topics and sets their configuration. Safe to run repeatedly:
 # existing topics are kept and their configuration is set again.
 # Runs in the apache/kafka image. Reads the bootstrap servers from ConnectionStrings__kafka.
+# deploy/compose.yaml holds a copy of this script; change both.
 set -euo pipefail
 
 bootstrap="${ConnectionStrings__kafka:?ConnectionStrings__kafka is required}"
