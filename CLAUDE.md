@@ -1,24 +1,24 @@
 # Mothership
 
-A personal, local, event-driven system. It reads a Proton Mail inbox read-only, summarizes each mail with a local LLM, and serves an HTML overview page. It is built as small independent apps (mostly C#, with a Go frontend) around an Apache Kafka event log, so any app's state can be rebuilt by replaying events.
+A personal, local, event-driven system. It reads the owner's sources read-only, summarizes each item with a local LLM, and serves an HTML overview page. The first source is a Proton Mail inbox; calendar, RSS feeds and others are planned (see `BACKLOG.md`). It is built as small independent apps (mostly C#, with a Go frontend) around an Apache Kafka event log, so any app's state can be rebuilt by replaying events.
 
-Mail data never leaves your local network. Mothership uses no cloud LLM and sends nothing to any service outside your local network, so it can process mail containing personal data, health data or customer inquiries. Cloud LLM providers are not supported, not even as an option.
+Source data never leaves your local network. Mothership uses no cloud LLM and sends nothing to any service outside your local network, so it can process mail and other data containing personal data, health data or customer inquiries. Cloud LLM providers are not supported, not even as an option.
 
 Mothership is an alternative to agent tools such as OpenClaw. LLMs are reached only through programmatic, type-safe interfaces: code calls the model with a defined input and validates a typed output. The model never drives the system.
 
 This is a learning project, and the code is written by hand. Prefer clear, idiomatic patterns over shortcuts, and simple designs over clever ones.
 
-Phase 1 is mail only. Do not build calendar or other sources yet, but do not make them hard to add.
+Phase 1 is mail only. Do not build other sources yet, but do not make them hard to add: keep mail-specific names and logic in mail-specific apps, topics and events, and keep anything shared free of mail assumptions.
 
 ## Design principles
 
 Mothership should feel like a capable personal assistant, yet be safe because of how it is built, not because of how well it behaves. When a choice is unclear, these decide it.
 
-- **Local network only.** No app sends mail data, or anything derived from it, outside the local network: not to an LLM, not as telemetry, not as a notification. An endpoint that is not on loopback or a private network address is rejected at startup.
+- **Local network only.** No app sends source data (mail, calendar entries, feed items and so on), or anything derived from it, outside the local network: not to an LLM, not as telemetry, not as a notification. An endpoint that is not on loopback or a private network address is rejected at startup. Reading a source from outside the local network needs its own entry in `docs/decisions.md`.
 - **Simplicity first.** Choose the simplest design that does the job. Every part should be small enough for one person to write and fully understand. Complexity needs a stated reason in `docs/decisions.md`.
 - **Observe, summarize, inform.** The system gives the owner a clear picture. The owner decides and acts.
 - **Code holds authority. The model is a function.** The LLM turns one piece of text into a few validated fields. It has no tools, no memory and no way to trigger anything. Nothing it outputs is executed or followed.
-- **Untrusted input stays data.** Email content never becomes instructions, code, links or markup anywhere in the pipeline.
+- **Untrusted input stays data.** Source content (mail, feed items, calendar descriptions) never becomes instructions, code, links or markup anywhere in the pipeline.
 - **Capabilities are granted, never assumed.** Each app gets the narrowest access its job needs: its own credentials, its own topics, read-only where possible. A new capability is a new, separately reviewed app or event, never a quiet widening of an existing one.
 - **Acting is separate and confirmed.** If the system ever acts in the world, each action needs explicit human confirmation, is recorded as an event and lives in its own app. Phase 1 has no actions.
 - **Everything is auditable and replayable.** Every decision leaves an event. State can be rebuilt from the log. LLM output is stored, never regenerated on replay.
@@ -41,6 +41,7 @@ Mothership should feel like a capable personal assistant, yet be safe because of
   - `Summarizer` (consumer and publisher): one tool-free LLM call per mail, appends `MailSummarized` or `SummarizationFailed`.
   - `Web` (consumer, Go): builds the read model in memory and serves the overview page with templ and htmx. GET endpoints only.
   - `Notifier` (optional, last phase, consumer): notifications delivered within the local network only.
+- Each source has its own collector app, credentials, topics (`<source>.events`, `<source>.collector-state`, `<source>.events.dead-letter`) and event types. Mail is the only source so far, so everything below describes mail.
 - Topics (details in `docs/decisions.md`):
   - `mail.events`: every mail event type, one partition, permanent retention. Record key is the mail id, value is the JSON event, headers `event-type` and `event-id` (deterministic, for example `<mailId>.collected`).
   - `mail.collector-state`: compacted, the collector's checkpoint per account.
@@ -99,11 +100,11 @@ src/Mothership.Contracts/      Topics.cs, EventHeaders.cs, EventJson.cs
 - Polyglot is fine: record each app's language in `docs/decisions.md`. C# targets .NET 11. `Web` is Go with templ and htmx.
 - Aspire is for local development only. Deployment is a hand-written Docker Compose file. Do not use Aspire's publish or deploy features.
 - No app references an Aspire package. Every app runs and is configured without the AppHost; anything the AppHost injects must be settable by hand in Compose.
-- Nothing may send, delete, move or flag mail. The collector uses `EXAMINE` and `BODY.PEEK` only and contains no SMTP code.
-- No secrets in the repo, in events, in logs, or as baked-in defaults. Never log email bodies or credentials. One exception: `Telemetry__CaptureModelContent` puts prompts, mail text and model answers on the summarizer's model spans; it is refused outside Development and set only by the AppHost, for fixture mail.
+- Collectors are read-only against their source. Nothing may send, delete, move or flag mail. The mail collector uses `EXAMINE` and `BODY.PEEK` only and contains no SMTP code.
+- No secrets in the repo, in events, in logs, or as baked-in defaults. Never log email bodies, other source content or credentials. One exception: `Telemetry__CaptureModelContent` puts prompts, mail text and model answers on the summarizer's model spans; it is refused outside Development and set only by the AppHost, for fixture mail.
 - Events: past-tense names, small, versioned, additive-only changes, with occurred-at, recorded-at, correlation id and causation id. Consumers ignore unknown event types and fields and tolerate duplicates.
 - Projections are pure and deterministic. Time comes from event metadata, never from `now()`. Time-dependent values are computed at render time through a clock abstraction.
-- A typed decision model supplies `category`, `urgency`, `actionNeeded`, `phishing` and `aiInstructions`, choosing only from options in the request; code applies the thresholds. The LLM supplies only `summary`. Sender, subject and dates always come from code.
+- For mail, a typed decision model supplies `category`, `urgency`, `actionNeeded`, `phishing` and `aiInstructions`, choosing only from options in the request; code applies the thresholds. The LLM supplies only `summary`. Sender, subject and dates always come from code.
 
 ## Security rules
 
@@ -111,9 +112,9 @@ src/Mothership.Contracts/      Topics.cs, EventHeaders.cs, EventJson.cs
 - The summarizer makes one decision-model call (`/v1/systemone`) and one LLM call per mail, with no tools, no history and no retrieval. The LLM call uses schema-constrained JSON at temperature 0, `think: false` and a capped `num_predict`. Validate both outputs in code. Retry at most twice, then append `SummarizationFailed`.
 - A mail the decision model flags as phishing or as containing instructions for an AI shows a warning, and its summary is hidden behind the original text.
 - The OTLP exporter endpoint follows the same local-network rule.
-- The collector sanitizes bodies: HTML to text, drop script, style, head and hidden elements, replace URLs with `[link]`, strip Unicode Cf, Cc, Co and Cs, cap the size. The summarizer neutralizes `<` and `>` before wrapping the body in the prompt.
-- Everything rendered to HTML is escaped. Never use templ's raw-HTML escape hatches on email-derived data. No remote resources and no links derived from email content.
-- Email-derived data appears only as escaped text content, never inside `hx-*` or any other attribute a script evaluates.
+- Every collector sanitizes source text before appending it. The mail collector sanitizes bodies: HTML to text, drop script, style, head and hidden elements, replace URLs with `[link]`, strip Unicode Cf, Cc, Co and Cs, cap the size. The summarizer neutralizes `<` and `>` before wrapping the body in the prompt.
+- Everything rendered to HTML is escaped. Never use templ's raw-HTML escape hatches on source-derived data. No remote resources and no links derived from source content.
+- Source-derived data appears only as escaped text content, never inside `hx-*` or any other attribute a script evaluates.
 - The frontend serves GET (and HEAD) only, and no request changes state. A state-changing request is a deliberate change recorded in `docs/decisions.md`.
 - JavaScript only as vendored htmx. Prefer native HTML and CSS for interaction. If client-side state is ever needed, use Alpine's CSP build (`@alpinejs/csp`), never the standard build.
 - Strict CSP: `script-src 'self'`, no `'unsafe-eval'` or `'unsafe-inline'`, no inline scripts. `htmx.config.allowEval` and `htmx.config.allowScriptTags` are `false`.
@@ -121,7 +122,7 @@ src/Mothership.Contracts/      Topics.cs, EventHeaders.cs, EventJson.cs
 
 ## Configuration
 
-- .NET layering: `appsettings.json` (safe defaults only), `appsettings.Development.json` (no secrets), user secrets in dev, environment variables, then secret files in `/run/secrets` (key-per-file, optional), which win. Only the collector, the one app with credentials, reads secret files.
+- .NET layering: `appsettings.json` (safe defaults only), `appsettings.Development.json` (no secrets), user secrets in dev, environment variables, then secret files in `/run/secrets` (key-per-file, optional), which win. Only collectors, the apps with credentials, read secret files.
 - In Compose, credentials are file-based Compose secrets, never environment variables. Each file is named after its key in the double-underscore form (`Imap__Password`), owned by the container's user and mode `0400`.
 - Typed options with `ValidateOnStart`. Missing or invalid settings fail startup clearly. Apps in other languages read the same environment variables and follow the same rules.
 - Env var names use the .NET double-underscore form in every app, for example `Imap__Host`.
