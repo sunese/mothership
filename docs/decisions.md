@@ -12,23 +12,31 @@ Newest first. Removed and superseded decisions are in git history.
 - Kafka sets every required property, because setting any `KAFKA_*` variable drops all image defaults. `KAFKA_LOG_DIRS` is `/var/lib/kafka/data` on the `kafka-data` volume (the image default is under `/tmp`).
 - The secrets folder comes from `MOTHERSHIP_SECRETS_DIR`, which has no default. Compose refuses to start without it.
 - Each app reads its settings from `deploy/<app>.env`, copied from `deploy/<app>.env.example`.
+- The summarizer reaches Ollama on the Docker host as `host.docker.internal` (`extra_hosts: host-gateway`), or at a local-network address. Its local-network check applies either way.
+- `Web` is built in `golang:1.27`. The build runs `go tool templ generate` and the Tailwind standalone CLI v4.3.3, downloaded from the GitHub release and checked against its SHA-256. The binary is static (`CGO_ENABLED=0`) and runs on `gcr.io/distroless/static-debian13:nonroot` (UID 65532, no shell). Its port is published on `MOTHERSHIP_WEB_PORT` (default 8080).
+- The notifier has a Dockerfile but no Compose service until it does something.
+- The AppHost no longer uses `AddDockerComposeEnvironment` or publish-mode parameters, and does not reference `Aspire.Hosting.Docker`.
 
 **Why.** A Dockerfile describes one app and is built and checked on its own. The Compose file is the one picture of the deployment. Splitting it with `include:` would share one namespace for networks, volumes and secrets anyway, and Kafka is shared by every app.
 
 **Verified.** On Docker Desktop 29.1.3 (arm64) with Compose v2.40.3, using a test-only override that added GreenMail:
-- The collector image builds and runs as UID 1654.
-- It reads both secret files and appends `MailCollected` events.
+- All four images build. The collector and summarizer run as UID 1654, `Web` as 65532.
+- The collector reads both secret files and appends `MailCollected` events.
 - A secret file wins over an invalid `Imap__Password` environment variable in the same container.
 - With `DOTNET_ENVIRONMENT=Production` and `Imap__UseTls=false`, startup fails.
 - Without `MOTHERSHIP_SECRETS_DIR`, `docker compose config` fails.
+- The summarizer, in Production, reached Ollama on the host through `host.docker.internal` and appended `MailSummarized`.
+- `Web` serves the page and the CSS, and answers `POST /` with 405.
 
 **Not verified.**
-- Linux Docker Engine. Docker Desktop's file sharing showed the secret files as owned by 1654 although the host owner was the developer, so on Linux the owner and mode must be checked again.
+- Linux Docker Engine. Docker Desktop's file sharing showed the secret files as owned by 1654 although the host owner was the developer, so on Linux the owner and mode must be checked again. On Linux, `host.docker.internal` resolves to the Docker bridge gateway, and Ollama must listen on it, not only on 127.0.0.1.
 - A real Proton Bridge, TLS and the certificate fingerprint.
 - An amd64 build.
 
 **Sources.**
 - .NET sample Dockerfile: https://github.com/dotnet/dotnet-docker/blob/main/samples/ConsoleApp/Dockerfile.ubuntu
+- Tailwind CLI release and checksums: https://github.com/tailwindlabs/tailwindcss/releases/tag/v4.3.3
+- Distroless images: https://github.com/GoogleContainerTools/distroless
 - Kafka image configuration: https://github.com/apache/kafka/blob/trunk/docker/examples/README.md and https://hub.docker.com/r/apache/kafka
 - Compose file reference: https://docs.docker.com/reference/compose-file/ (secrets, interpolation, `env_file`, `depends_on`)
 

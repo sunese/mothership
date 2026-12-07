@@ -69,6 +69,40 @@ services:
         condition: service_completed_successfully
     restart: unless-stopped
 
+  summarizer:
+    build:
+      context: ..
+      dockerfile: src/Mothership.Summarizer/Dockerfile
+    image: mothership-summarizer
+    env_file: summarizer.env
+    environment:
+      ConnectionStrings__kafka: kafka:9092
+    # Lets Llm__Endpoint name Ollama on the Docker host as host.docker.internal.
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ../src/Mothership.Web
+    image: mothership-web
+    env_file: web.env
+    environment:
+      ADDR: 0.0.0.0:8080
+      ConnectionStrings__kafka: kafka:9092
+    ports:
+      - ${MOTHERSHIP_WEB_PORT:-8080}:8080
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  # The notifier has an image (src/Mothership.Notifier/Dockerfile) but no service yet:
+  # it does nothing until its phase is built.
+
 secrets:
   imap-username:
     file: ${MOTHERSHIP_SECRETS_DIR:?Set MOTHERSHIP_SECRETS_DIR to the folder that holds the secret files}/Imap__Username
