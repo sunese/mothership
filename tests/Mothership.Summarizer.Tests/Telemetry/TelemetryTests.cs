@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Text;
 using Confluent.Kafka;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Mothership.Contracts;
@@ -204,34 +203,5 @@ public class TelemetryTests
             Assert.Equal(ActivityKind.Consumer, span.Kind);
             Assert.Equal(4L, span.GetTagItem("messaging.kafka.offset"));
         }
-    }
-
-    [Theory]
-    [InlineData("http://localhost:4317")]
-    [InlineData("https://127.0.0.1:21000")]
-    [InlineData("http://192.168.1.20:4318/v1/traces")]
-    public async Task Local_otlp_endpoints_are_accepted(string endpoint) =>
-        await OtlpEndpoints.RequireLocalAsync(new Dictionary<string, string> { ["OTEL_EXPORTER_OTLP_ENDPOINT"] = endpoint });
-
-    [Theory]
-    [InlineData("OTEL_EXPORTER_OTLP_ENDPOINT", "https://8.8.8.8:4317")]
-    [InlineData("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", "https://[2606:4700::1111]/v1/traces")]
-    [InlineData("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT", "not a url")]
-    public async Task Otlp_endpoints_outside_the_local_network_fail_startup(string name, string endpoint) =>
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            OtlpEndpoints.RequireLocalAsync(new Dictionary<string, string> { [name] = endpoint }));
-
-    [Fact]
-    public void Only_set_otlp_variables_are_checked()
-    {
-        var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["OTEL_EXPORTER_OTLP_ENDPOINT"] = "http://localhost:4317",
-                ["OTEL_EXPORTER_OTLP_TRACES_ENDPOINT"] = "",
-            })
-            .Build();
-
-        Assert.Equal(["OTEL_EXPORTER_OTLP_ENDPOINT"], OtlpEndpoints.Configured(configuration).Keys);
     }
 }

@@ -3,7 +3,7 @@ namespace Mothership.Summarizer.Configuration;
 /// <summary>Ollama settings, bound from the <c>Llm</c> section (for example <c>Llm__Endpoint</c>).</summary>
 public sealed class LlmOptions
 {
-    /// <summary>Base URL of Ollama on the local network, for example <c>http://localhost:11434</c>.</summary>
+    /// <summary>Base URL of Ollama, for example <c>http://localhost:11434</c>.</summary>
     public string Endpoint { get; set; } = string.Empty;
 
     /// <summary>Model that writes the summary, for example <c>qwen3.5:9b</c>.</summary>

@@ -1,8 +1,8 @@
 # Mothership
 
-A personal, local, event-driven system. It reads the owner's sources read-only, summarizes each item with a local LLM, and serves an HTML overview page. The first source is a mail inbox read over IMAP; calendar, RSS feeds and others are planned (see `BACKLOG.md`). It is built as small independent apps (mostly C#, with a Go frontend) around an Apache Kafka event log, so any app's state can be rebuilt by replaying events.
+A personal, self-hosted, event-driven system. It reads the owner's sources read-only, summarizes each item with an LLM, and serves an HTML overview page. The first source is a mail inbox read over IMAP; calendar, RSS feeds and others are planned (see `BACKLOG.md`). It is built as small independent apps (mostly C#, with a Go frontend) around an Apache Kafka event log, so any app's state can be rebuilt by replaying events.
 
-Source data never leaves your local network. Mothership uses no cloud LLM and sends nothing to any service outside your local network, so it can process mail and other data containing personal data, health data or customer inquiries. Cloud LLM providers are not supported, not even as an option.
+Running the models on your own machine or local network is strongly recommended, because sources can contain personal data, health data or customer inquiries. It is not enforced: the owner chooses the Ollama endpoint.
 
 Mothership is an alternative to agent tools such as OpenClaw. LLMs are reached only through programmatic, type-safe interfaces: code calls the model with a defined input and validates a typed output. The model never drives the system.
 
@@ -14,7 +14,7 @@ Phase 1 is mail only. Do not build other sources yet, but do not make them hard 
 
 Mothership should feel like a capable personal assistant, yet be safe because of how it is built, not because of how well it behaves. When a choice is unclear, these decide it.
 
-- **Local network only.** No app sends source data (mail, calendar entries, feed items and so on), or anything derived from it, outside the local network: not to an LLM, not as telemetry, not as a notification. An endpoint that is not on loopback or a private network address is rejected at startup. Reading a source from outside the local network needs its own entry in `docs/decisions.md`.
+- **Local by default.** Source data (mail, calendar entries, feed items and so on), and anything derived from it, goes only to the endpoints the owner configures. Defaults point at the owner's machine, and keeping every endpoint on the local network is strongly recommended. Reading a source from outside the local network needs its own entry in `docs/decisions.md`.
 - **Simplicity first.** Choose the simplest design that does the job. Every part should be small enough for one person to write and fully understand. Complexity needs a stated reason in `docs/decisions.md`.
 - **Observe, summarize, inform.** The system gives the owner a clear picture. The owner decides and acts.
 - **Code holds authority. The model is a function.** The LLM turns one piece of text into a few validated fields. It has no tools, no memory and no way to trigger anything. Nothing it outputs is executed or followed.
@@ -77,7 +77,6 @@ Group files by concern in folders. The namespace matches the folder (`Imap/ImapS
 | `Configuration/` | options classes and their validators |
 | `Events/` | building and publishing events (`IEventPublisher`, `EventPublisher`, event factories) |
 | `Telemetry/` | the app's `ActivitySource`, `Meter` and telemetry helpers |
-| `Network/` | local-network checks |
 | `Prompts/` | versioned prompt files, embedded as resources |
 | one folder per external system or domain step | for example `Imap/`, `Checkpoints/`, `Sanitization/`, `Ollama/`, `Summarization/` |
 
@@ -85,7 +84,7 @@ Group files by concern in folders. The namespace matches the folder (`Imap/ImapS
 src/Mothership.Collector/      Program.cs, CollectorBackgroundService.cs
   Checkpoints/  Configuration/  Events/  Imap/  Sanitization/  Telemetry/
 src/Mothership.Summarizer/     Program.cs, SummarizerBackgroundService.cs, MailEventHandler.cs
-  Configuration/  Events/  Network/  Ollama/  Prompts/  Summarization/  Telemetry/
+  Configuration/  Events/  Ollama/  Prompts/  Summarization/  Telemetry/
 src/Mothership.Contracts/      Topics.cs, EventHeaders.cs, EventJson.cs
   Events/       event records and their enums
 ```
@@ -108,10 +107,10 @@ src/Mothership.Contracts/      Topics.cs, EventHeaders.cs, EventJson.cs
 
 ## Security rules
 
-- The summarizer is C# and calls Ollama only, at a configured endpoint on the local network (`Llm__Endpoint`, `Llm__Model`). It refuses an endpoint that does not resolve to a loopback or private network address. There is no cloud provider and no fallback to another endpoint.
+- The summarizer is C# and calls the Ollama API only, at the configured endpoint (`Llm__Endpoint`, `Llm__Model`). The address is not restricted. There is no fallback to another endpoint.
 - The summarizer makes one decision-model call (`/v1/systemone`) and one LLM call per mail, with no tools, no history and no retrieval. The LLM call uses schema-constrained JSON at temperature 0, `think: false` and a capped `num_predict`. Validate both outputs in code. Retry at most twice, then append `SummarizationFailed`.
 - A mail the decision model flags as phishing or as containing instructions for an AI shows a warning, and its summary is hidden behind the original text.
-- The OTLP exporter endpoint follows the same local-network rule.
+- The OTLP exporter endpoint is not restricted.
 - Every collector sanitizes source text before appending it. The mail collector sanitizes bodies: HTML to text, drop script, style, head and hidden elements, replace URLs with `[link]`, strip Unicode Cf, Cc, Co and Cs, cap the size. The summarizer neutralizes `<` and `>` before wrapping the body in the prompt.
 - Everything rendered to HTML is escaped. Never use templ's raw-HTML escape hatches on source-derived data. No remote resources and no links derived from source content.
 - Source-derived data appears only as escaped text content, never inside `hx-*` or any other attribute a script evaluates.
@@ -162,7 +161,7 @@ For the full dev environment, run the AppHost.
 
 ## Dev environment
 
-The AppHost runs Kafka through Aspire's `AddKafka` without a data volume (every start begins with an empty log) and with Kafka UI (dev-only FOSS exception; its image must never appear in Compose), GreenMail seeded with fixtures, and the apps. Ollama is not started by the AppHost: it runs natively on the developer's machine (Docker on macOS has no GPU access), and the AppHost points the summarizer at `http://localhost:11434` with `qwen3.5:9b` and the decision model `pplx-decider-flash` (Ollama 0.40 or later). Pointing it at another Ollama machine on the local network is a change to `Llm__Endpoint`.
+The AppHost runs Kafka through Aspire's `AddKafka` without a data volume (every start begins with an empty log) and with Kafka UI (dev-only FOSS exception; its image must never appear in Compose), GreenMail seeded with fixtures, and the apps. Ollama is not started by the AppHost: it runs natively on the developer's machine (Docker on macOS has no GPU access), and the AppHost points the summarizer at `http://localhost:11434` with `qwen3.5:9b` and the decision model `pplx-decider-flash` (Ollama 0.40 or later). Pointing it at another Ollama machine is a change to `Llm__Endpoint`.
 
 ## Style
 

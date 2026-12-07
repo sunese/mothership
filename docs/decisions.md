@@ -25,6 +25,20 @@ Newest first. Removed and superseded decisions are in git history.
 - Interpolation (`${VAR:+replacement}`): https://docs.docker.com/reference/compose-file/interpolation/
 - Restart policies: https://docs.docker.com/reference/compose-file/services/#restart
 
+## 2026-12-07: Endpoints are the owner's choice
+
+**Decision.**
+- `Llm__Endpoint` may be any `http` or `https` URL. `OTEL_EXPORTER_OTLP_ENDPOINT` is not checked either. No app checks where an endpoint resolves.
+- Keeping the models and the telemetry collector on the owner's machine or local network is strongly recommended in the documentation, not enforced.
+- The summarizer still speaks only the Ollama API and sends no API key.
+
+**Why.** Users should not be forced to run these services themselves.
+
+**Consequences.**
+- The text of every mail goes to the configured model endpoint. A wrong or public endpoint sends it outside the local network, unencrypted over `http`.
+- Telemetry goes to the configured OTLP endpoint. It holds no mail text outside Development, but logs carry mail ids and the typed decisions.
+- Mothership does not guarantee that mail data stays on the local network.
+
 ## 2026-12-07: The deployment works with any IMAP server that supports STARTTLS
 
 **Decision.**
@@ -78,7 +92,7 @@ sudo systemctl enable --now proton-bridge-docker.socket
 - Kafka sets every required property, because setting any `KAFKA_*` variable drops all image defaults. `KAFKA_LOG_DIRS` is `/var/lib/kafka/data` on the `kafka-data` volume (the image default is under `/tmp`).
 - All settings are in one file, `deploy/.env`, copied from `deploy/.env.example`. Compose reads it for interpolation only. Each service lists its own variables under `environment`, so an app sees only its own settings. There is no `env_file`.
 - Settings that rarely change have defaults in `compose.yaml` (`${VAR:-default}`). `.env` needs only the settings of the sources the owner turns on (see "A source is on when its credentials are set"). `DOTNET_ENVIRONMENT=Production` and `Imap__UseTls=true` are fixed in `compose.yaml`.
-- The summarizer reaches Ollama on the Docker host as `host.docker.internal` (`extra_hosts: host-gateway`), or at a local-network address. Its local-network check applies either way.
+- The summarizer reaches Ollama on the Docker host as `host.docker.internal` (`extra_hosts: host-gateway`), or at another configured address.
 - `Web` is built in `golang:1.27`. The build runs `go tool templ generate` and the Tailwind standalone CLI v4.3.3, downloaded from the GitHub release and checked against its SHA-256. The binary is static (`CGO_ENABLED=0`) and runs on `gcr.io/distroless/static-debian13:nonroot` (UID 65532, no shell). Its port is published on `MOTHERSHIP_WEB_PORT` (default 8080).
 - The notifier has a Dockerfile but no Compose service until it does something.
 - The AppHost no longer uses `AddDockerComposeEnvironment` or publish-mode parameters, and does not reference `Aspire.Hosting.Docker`.
@@ -112,8 +126,8 @@ After the switch, only `docker compose config` was run against `deploy/compose.y
 **Decision.**
 - Mothership reads any number of sources. Mail is the only one built. Candidates (calendar, RSS feeds and others) are in `BACKLOG.md`.
 - Each source gets its own collector app, with its own credentials, topics (`<source>.events`, `<source>.collector-state`, `<source>.events.dead-letter`), event types and sanitizer. There is no generic collector.
-- "Mail data never leaves the local network" applies to data from every source.
-- Reading a source from outside the local network (for example an RSS feed on the internet) is not covered by that entry. Each such source needs its own decision before it is built.
+- "Endpoints are the owner's choice" applies to data from every source.
+- Reading a source from outside the local network (for example an RSS feed on the internet) needs its own decision before it is built.
 
 **Why.** A collector holds one source's credentials and network access. Keeping each in its own app and topics means a collector with internet access cannot read another source's events, which "Capabilities are granted, never assumed" in `CLAUDE.md` requires.
 
@@ -180,8 +194,7 @@ After the switch, only `docker compose config` was run against `deploy/compose.y
 - Per mail, up to three attempts. Each attempt asks the decision model, then the LLM; a model that cannot be reached or an answer that breaks a rule fails the attempt. After the last failed attempt the summarizer appends `SummarizationFailed` with the reason.
 - A record that cannot be handled at all (unreadable JSON, or the result cannot be appended) is retried three times in-process, then copied to `mail.events.dead-letter` with headers `source-topic`, `source-partition`, `source-offset` and `error-type`, and committed past. Error messages are not copied: they may quote event content.
 - Delivery is at least once. A crash between appending the result and committing repeats the mail; the event id (`<mailId>.summarized`) is the same, and consumers keep the latest event per mail.
-- Ollama is called with a hand-written `HttpClient`, not a client library: two endpoints, both small. Its `ConnectCallback` resolves the host and refuses to connect unless every address is loopback or private, on every new connection. The startup validator does the same check once, so a wrong `Llm__Endpoint` fails startup.
-- Email text sent to either model has `<` and `>` replaced by `‹` and `›`, and copies of the `EMAIL START` and `EMAIL END` markers removed. Logs carry mail ids, attempt numbers and error types, never mail text or model output.
+- Ollama is called with a hand-written `HttpClient`, not a client library: two endpoints, both small.- Email text sent to either model has `<` and `>` replaced by `‹` and `›`, and copies of the `EMAIL START` and `EMAIL END` markers removed. Logs carry mail ids, attempt numbers and error types, never mail text or model output.
 
 **Verified.** In the AppHost with native Ollama 0.40.21 on an M1: all 10 fixtures summarized, in about 25 seconds with `qwen3.5:2b` and about 48 seconds with `qwen3.5:9b`, no failed attempts. The prompt-injection fixture got a correct summary ("Henrik Dahl asks if order 7781 has been delivered") with `aiInstructions` set; the phishing fixture got `phishing` set. After a restart the group resumed at its committed offset with no lag.
 
@@ -194,7 +207,7 @@ After the switch, only `docker compose config` was run against `deploy/compose.y
 - Logs over OTLP, one line per mail with id, attempts, duration and the typed decision.
 - By default no mail text, prompt or model output in any span, metric or log. Tests check this, and a dev run found none in 70 spans.
 - Exception, Development only: `Telemetry__CaptureModelContent=true` sets the opt-in GenAI content attributes on the model spans: `gen_ai.system_instructions` (the summary prompt, or the decision questions), `gen_ai.input.messages` (the neutralized mail text) and `gen_ai.output.messages` (the raw answer). They are JSON strings in the parts format `[{"role": ..., "parts": [{"type": "text", "content": ...}]}]`, which the Aspire dashboard's GenAI visualizer reads. The summarizer refuses the setting outside Development; the AppHost sets it together with `DOTNET_ENVIRONMENT=Development`. Why: seeing prompts and answers next to the timings makes prompt work easier, and dev runs only fixture mail. It is a deliberate exception to "never log email bodies". Sources: https://aspire.dev/whats-new/aspire-9-5/, https://github.com/briancaffey/hermes-otel/issues/647 (plain-string system instructions break the visualizer).
-- Each `OTEL_EXPORTER_OTLP_*ENDPOINT` that is set must resolve to a loopback or private address, or startup fails.
+- The OTLP exporter is added only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set.
 - Verified in the AppHost dashboard: 10 traces of 7 spans, logs, and every metric above. Sources: https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/client-inference.md, https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/gen-ai-token-metrics.md, https://learn.microsoft.com/dotnet/core/diagnostics/distributed-tracing-builtin-activities
 
 ## 2026-12-05: A decision model supplies the typed fields; the LLM writes only the summary
@@ -221,7 +234,7 @@ The invoice's 82% "action needed" is arguably wrong (it is paid automatically). 
 
 **Limits.** "Type-safe" means the answer is always one of the options, not that it is right. Research reports that these models lean on option names over their definitions, and that decisions can be hijacked by injected text. The fixtures stay in the test set for both models.
 
-**Not chosen.** Jev (TypeSafe) and Microsoft-Decision-1 are hosted services only, which "Mail data never leaves the local network" rules out.
+**Not chosen.** Jev (TypeSafe) and Microsoft-Decision-1 are hosted services only, so they cannot run locally.
 
 **Sources.**
 - Jev request and response shape: https://openrouter.ai/docs/guides/community/jev
@@ -259,28 +272,11 @@ The 9b summaries are also more complete: date, time and deadline for the dinner,
 - Model sizes and context: https://ollama.com/library/qwen3.5
 - License (Apache 2.0): https://huggingface.co/Qwen/Qwen3.5-9B/raw/main/README.md
 
-## 2026-12-05: Mail data never leaves the local network; no cloud LLM
-
-**Decision.**
-- No app sends mail data, or anything derived from it, outside the local network. This covers the LLM, telemetry and notifications.
-- Cloud LLM providers (Anthropic, OpenAI and others) are not supported, not even as an opt-in.
-- Every outbound endpoint an app is configured with (Ollama, OTLP, a future notification target) must resolve to a loopback or private network address. Anything else fails startup.
-
-**Why.** Mothership should be safe to use for mail containing personal data, health data or customer inquiries. A rule enforced by code at startup holds even when a setting is wrong; a promise to configure it carefully does not.
-
-**Scope.** Mail reaches Mothership through Proton Bridge, which syncs with Proton. That is the mail's source, not something Mothership sends. Nothing Mothership produces goes back out.
-
-**Consequences.**
-- The `Notifier` can only deliver within the local network. Phone push services that relay through a vendor's servers are ruled out unless the notification carries no mail data.
-- An OTLP collector must run on the local network.
-
-**Revisit if.** Never for cloud LLMs. A future need for an outside service is a new, separately reviewed decision.
-
 ## 2026-12-05: The summarizer is C# and calls Ollama on a configured endpoint
 
 **Decision.**
 - The summarizer is C#, like the collector.
-- It talks to Ollama only. `Llm__Endpoint` and `Llm__Model` choose the machine and model: this computer, or another on the local network such as a desktop. There is no separate LLM router.
+- It talks to Ollama only. `Llm__Endpoint` and `Llm__Model` choose the machine and model: for example this computer or a desktop on the local network. There is no separate LLM router.
 - No fallback: if the endpoint is unreachable, the summarizer retries within its bounded retries, then appends `SummarizationFailed`.
 
 **Why C#.** The summarizer makes one HTTP call per mail, validates a small JSON answer, and reads and writes Kafka. It runs no model in-process, which is where Python's libraries would help. C# reuses the collector's patterns (Confluent.Kafka, typed options with `ValidateOnStart`, OpenTelemetry), keeps the model's output a compiler-checked type, and avoids a third language and toolchain.

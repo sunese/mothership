@@ -22,9 +22,7 @@ public interface IModelClient
 /// <summary>Ollama could not be reached, timed out or returned an error status.</summary>
 public sealed class ModelUnavailableException(string message, Exception? inner = null) : Exception(message, inner);
 
-/// <summary>
-/// Calls Ollama over HTTP. The <see cref="HttpClient"/> must use <see cref="LocalNetwork.ConnectAsync"/>.
-/// </summary>
+/// <summary>Calls Ollama over HTTP.</summary>
 /// <remarks>
 /// Chat with a JSON schema in <c>format</c> and <c>think: false</c>: https://docs.ollama.com/capabilities/structured-outputs,
 /// https://docs.ollama.com/capabilities/thinking. Decision models on <c>/v1/systemone</c>: https://ollama.com/library/strands-decider.
