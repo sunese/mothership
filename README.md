@@ -8,7 +8,7 @@ Mail is the first source. Calendar, RSS feeds and others are planned (see `BACKL
 
 ## What you need
 
-- A Linux server with Docker Engine and Docker Compose v2.
+- A Linux server with Docker Engine and Docker Compose 2.23.1 or later (`docker compose version`).
 - An IMAP server on your machine or local network that supports STARTTLS. Implicit TLS (port 993) is not supported. For Proton Mail, see [Tip: Proton Mail Bridge](#tip-proton-mail-bridge).
 - [Ollama](https://ollama.com) 0.40 or later, preferably on the server or another machine on your local network. If you point `OLLAMA_ENDPOINT` outside it, your mail leaves your network, unencrypted if the URL is `http`. Mothership sends no API key.
 
@@ -122,7 +122,7 @@ Why it is set up this way is in `docs/decisions.md`.
 
 ## Build from source
 
-Clone the repository and run Compose with `compose.build.yaml`, which builds every image from the source instead of pulling it:
+Clone the repository and run Compose with `compose.build.yaml`, which builds the app images from the source instead of pulling them:
 
 ```sh
 git clone https://github.com/sunese/mothership.git
@@ -132,7 +132,7 @@ chmod 600 .env
 docker compose -f compose.yaml -f compose.build.yaml up -d
 ```
 
-The first build takes a few minutes. To update, run `git pull` and the same `docker compose` command.
+Fill in `.env` as in [step 3](#3-fill-in-your-settings). The first build takes a few minutes. To update, run `git pull` and the same `docker compose` command. The other commands in [Day to day](#day-to-day) work as they are, from the `deploy` folder.
 
 ## Status
 
@@ -141,3 +141,7 @@ This is a personal learning project. The Docker setup has been tested on Docker 
 ## Development
 
 Development uses .NET Aspire. Run the AppHost (`src/Mothership.AppHost`) to start Kafka, a test mail server with sample mail and all apps. Ollama runs natively on the developer's machine. Build and test instructions are in `CLAUDE.md`; design decisions are in `docs/decisions.md`.
+
+- **Images.** `.github/workflows/publish-images.yml` builds the collector, summarizer and web images on every pull request. A merge to `main` publishes them to `ghcr.io` as `latest`. A tag such as `v1.2.3` publishes `1.2.3` and `1.2`.
+- **Compose changes.** Test them with your own build: `docker compose -f compose.yaml -f compose.build.yaml up -d` from `deploy/`. Users download `compose.yaml` from `main`, so it must work with the `latest` images.
+- **Topics.** `dev/kafka-init/create-topics.sh` creates the Kafka topics for the AppHost and the integration tests. `deploy/compose.yaml` holds a copy, with each `$` written as `$$`. Change both.
