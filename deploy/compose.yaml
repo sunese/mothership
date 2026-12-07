@@ -58,6 +58,10 @@ services:
     env_file: collector.env
     environment:
       ConnectionStrings__kafka: kafka:9092
+    # Lets Imap__Host name Proton Bridge on the Docker host as host.docker.internal
+    # (deploy/systemd/proton-bridge-docker.socket).
+    extra_hosts:
+      - host.docker.internal:host-gateway
     # Mounted at /run/secrets/<target>. The host files are owned by UID 1654 with mode 0400.
     secrets:
       - source: imap-username

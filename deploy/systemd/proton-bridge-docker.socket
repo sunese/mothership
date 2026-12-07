@@ -1,0 +1,15 @@
+# Opens Proton Bridge's IMAP port to containers on the Docker host's docker0 address.
+# Connections start proton-bridge-docker.service, which forwards them to Bridge on 127.0.0.1.
+# https://www.freedesktop.org/software/systemd/man/latest/systemd.socket.html
+
+[Unit]
+Description=Proton Bridge IMAP for Docker containers
+
+[Socket]
+# The docker0 address. Check it with: ip -4 addr show docker0
+ListenStream=172.17.0.1:1143
+# Lets the socket bind before Docker has created docker0.
+FreeBind=yes
+
+[Install]
+WantedBy=sockets.target
