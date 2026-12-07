@@ -17,7 +17,7 @@ public sealed record KafkaRecord(long Offset, string? Key, string? Value, IReadO
 
 /// <summary>
 /// A single-node Kafka 4.2 broker (KRaft, official <c>apache/kafka</c> image) with the topics
-/// created by <c>deploy/kafka-init/create-topics.sh</c>, run inside the container.
+/// created by <c>dev/kafka-init/create-topics.sh</c>, run inside the container.
 /// </summary>
 /// <remarks>Testcontainers Kafka module 4.17.0: https://github.com/testcontainers/testcontainers-dotnet/tree/4.17.0/src/Testcontainers.Kafka</remarks>
 public sealed class KafkaFixture : IAsyncLifetime

@@ -1,5 +1,7 @@
 # Dev fixtures
 
+`kafka-init/create-topics.sh` creates the Kafka topics for the AppHost and the integration tests. `deploy/compose.yaml` holds a copy, with each `$` written as `$$`. Change both.
+
 GreenMail preloads every file in `greenmail-data/owner@localhost/INBOX/` into the owner's inbox on start. Each restart gives the mailbox a new UIDVALIDITY, so the collector collects every fixture again under new mail ids.
 
 | File | Covers |

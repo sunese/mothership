@@ -9,7 +9,7 @@ internal static class TestPaths
 
     public static string SummarizerDll { get; } = Metadata("SummarizerDll");
 
-    /// <summary><c>deploy/kafka-init/create-topics.sh</c>.</summary>
+    /// <summary><c>dev/kafka-init/create-topics.sh</c>.</summary>
     public static string CreateTopicsScript { get; } = Path.Combine(AppContext.BaseDirectory, "kafka-init", "create-topics.sh");
 
     /// <summary>The dev fixtures from <c>dev/greenmail-data/owner@localhost/INBOX</c>.</summary>

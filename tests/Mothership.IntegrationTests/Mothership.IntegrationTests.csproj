@@ -44,7 +44,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="../../deploy/kafka-init/create-topics.sh" LinkBase="kafka-init" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../dev/kafka-init/create-topics.sh" LinkBase="kafka-init" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../dev/greenmail-data/owner%40localhost/INBOX/*.eml" LinkBase="fixtures" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

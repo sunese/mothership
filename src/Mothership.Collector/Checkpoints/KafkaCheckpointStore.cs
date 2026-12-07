@@ -19,7 +19,7 @@ public sealed class KafkaCheckpointStore(
     IOptions<ImapOptions> imapOptions,
     ILogger<KafkaCheckpointStore> logger) : ICheckpointStore
 {
-    // The topic has one partition; see deploy/kafka-init/create-topics.sh.
+    // The topic has one partition; see dev/kafka-init/create-topics.sh.
     private static readonly TopicPartition StatePartition = new(Topics.CollectorState, 0);
 
     private string Account => imapOptions.Value.AccountId;
