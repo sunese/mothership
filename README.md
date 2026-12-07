@@ -14,12 +14,18 @@ Mail is the first source. Calendar, RSS feeds and others are planned (see `BACKL
 
 ## Set up
 
-### 1. Clone the repository
+### 1. Download the deployment files
+
+Mothership runs from published images. You need two files, not the source code:
 
 ```sh
-git clone <repository-url> mothership
+mkdir mothership
 cd mothership
+curl -fsSLO https://raw.githubusercontent.com/sunese/mothership/main/deploy/compose.yaml
+curl -fsSLO https://raw.githubusercontent.com/sunese/mothership/main/deploy/.env.example
 ```
+
+To build the images yourself instead, see [Build from source](#build-from-source).
 
 ### 2. Pull the models
 
@@ -35,7 +41,6 @@ Ollama must listen on an address the containers can reach, not only on `127.0.0.
 ### 3. Fill in your settings
 
 ```sh
-cd deploy
 cp .env.example .env
 chmod 600 .env
 ```
@@ -60,23 +65,25 @@ If the server does not use port 143, also set `IMAP_PORT`. Everything else has a
 
 ### 4. Start
 
-From the `deploy` folder:
+From the `mothership` folder:
 
 ```sh
-docker compose up -d --build
+docker compose up -d
 ```
 
-The first build takes a few minutes. Then open `http://<server>:8080`. Mail appears as it is collected and summarized.
+Compose pulls the images from `ghcr.io` (linux/amd64 and linux/arm64). Then open `http://<server>:8080`. Mail appears as it is collected and summarized.
+
+The images are tagged `latest` (built from `main`) and, for each release, with its version (for example `1.2`). To pin a release, set `MOTHERSHIP_VERSION` in `.env`.
 
 ## Day to day
 
-From the `deploy` folder:
+From the `mothership` folder:
 
 | To | Run |
 | --- | --- |
 | See what is running | `docker compose ps` |
 | Read an app's log | `docker compose logs -f collector` |
-| Update | `git pull`, then `docker compose up -d --build` |
+| Update | `curl -fsSLO https://raw.githubusercontent.com/sunese/mothership/main/deploy/compose.yaml`, `docker compose pull`, then `docker compose up -d` |
 | Stop | `docker compose down` |
 
 Mail and summaries are kept in the `mothership_kafka-data` volume. `docker compose down -v` deletes them; the next start collects and summarizes the inbox again.
@@ -85,7 +92,7 @@ The overview page is published on port 8080 of every network interface of the se
 
 ## Troubleshooting
 
-- **`environment variable "IMAP_PASSWORD" required by secret ... is not set`**: `.env` is missing or a line was removed. Run `docker compose` from the `deploy` folder, and keep `IMAP_USERNAME=` and `IMAP_PASSWORD=` in `.env`, empty if mail is off.
+- **`environment variable "IMAP_PASSWORD" required by secret ... is not set`**: `.env` is missing or a line was removed. Run `docker compose` from the folder with `compose.yaml` and `.env`, and keep `IMAP_USERNAME=` and `IMAP_PASSWORD=` in `.env`, empty if mail is off.
 - **The page says no sources are turned on**: fill in a source's credentials in `.env`, then run `docker compose up -d`.
 - **The collector or summarizer shows as exited**: with mail off, both exit at once with code 0 and stay stopped. `docker compose logs collector` says "Mail is off".
 - **The collector stops at startup**: `docker compose logs collector` names the setting that is wrong. A certificate mismatch means the fingerprint in `.env` is not the server's.
@@ -96,7 +103,9 @@ The overview page is published on port 8080 of every network interface of the se
 [Proton Mail Bridge](https://proton.me/mail/bridge) (paid Proton plan) gives a Proton Mail account an IMAP server on `127.0.0.1`. Containers cannot reach the server's loopback address, so `deploy/systemd/` has a small systemd socket that forwards connections from the Docker network to Bridge, without changing Bridge. It assumes Bridge runs as a systemd service named `proton-bridge.service`.
 
 ```sh
-sudo cp deploy/systemd/proton-bridge-docker.* /etc/systemd/system/
+curl -fsSLO https://raw.githubusercontent.com/sunese/mothership/main/deploy/systemd/proton-bridge-docker.socket
+curl -fsSLO https://raw.githubusercontent.com/sunese/mothership/main/deploy/systemd/proton-bridge-docker.service
+sudo cp proton-bridge-docker.* /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now proton-bridge-docker.socket
 ```
@@ -110,6 +119,20 @@ Then, in `.env`:
 - `IMAP_CERTIFICATE_FINGERPRINT`: run the `openssl` command above on the server with `127.0.0.1:1143`.
 
 Why it is set up this way is in `docs/decisions.md`.
+
+## Build from source
+
+Clone the repository and run Compose with `compose.build.yaml`, which builds every image from the source instead of pulling it:
+
+```sh
+git clone https://github.com/sunese/mothership.git
+cd mothership/deploy
+cp .env.example .env
+chmod 600 .env
+docker compose -f compose.yaml -f compose.build.yaml up -d
+```
+
+The first build takes a few minutes. To update, run `git pull` and the same `docker compose` command.
 
 ## Status
 

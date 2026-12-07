@@ -1,5 +1,6 @@
-# Mothership deployment. Run from this folder:
-#   docker compose up -d --build
+# Mothership deployment with the published images. Run from this folder:
+#   docker compose up -d
+# To build the images from source instead, see compose.build.yaml.
 # Settings are in .env, copied from .env.example. Compose reads .env for interpolation only;
 # each service gets only the variables listed under its environment.
 # Compose file reference: https://docs.docker.com/reference/compose-file/
@@ -40,22 +41,17 @@ services:
       start_period: 20s
     restart: unless-stopped
 
+  # apache/kafka with kafka-init/create-topics.sh.
   kafka-init:
-    image: apache/kafka:4.2.2
-    entrypoint: ["/bin/bash", "/kafka-init/create-topics.sh"]
+    image: ghcr.io/sunese/mothership-kafka-init:${MOTHERSHIP_VERSION:-latest}
     environment:
       ConnectionStrings__kafka: kafka:9092
-    volumes:
-      - ./kafka-init:/kafka-init:ro
     depends_on:
       kafka:
         condition: service_healthy
 
   collector:
-    build:
-      context: ..
-      dockerfile: src/Mothership.Collector/Dockerfile
-    image: mothership-collector
+    image: ghcr.io/sunese/mothership-collector:${MOTHERSHIP_VERSION:-latest}
     environment:
       DOTNET_ENVIRONMENT: Production
       ConnectionStrings__kafka: kafka:9092
@@ -88,10 +84,7 @@ services:
     restart: on-failure
 
   summarizer:
-    build:
-      context: ..
-      dockerfile: src/Mothership.Summarizer/Dockerfile
-    image: mothership-summarizer
+    image: ghcr.io/sunese/mothership-summarizer:${MOTHERSHIP_VERSION:-latest}
     environment:
       DOTNET_ENVIRONMENT: Production
       ConnectionStrings__kafka: kafka:9092
@@ -110,9 +103,7 @@ services:
     restart: on-failure
 
   web:
-    build:
-      context: ../src/Mothership.Web
-    image: mothership-web
+    image: ghcr.io/sunese/mothership-web:${MOTHERSHIP_VERSION:-latest}
     environment:
       ADDR: 0.0.0.0:8080
       ConnectionStrings__kafka: kafka:9092
