@@ -143,5 +143,5 @@ This is a personal learning project. The Docker setup has been tested on Docker 
 Development uses .NET Aspire. Run the AppHost (`src/Mothership.AppHost`) to start Kafka, a test mail server with sample mail and all apps. Ollama runs natively on the developer's machine. Build and test instructions are in `CLAUDE.md`; design decisions are in `docs/decisions.md`.
 
 - **Images.** `.github/workflows/publish-images.yml` builds the collector, summarizer and web images on every pull request. A merge to `main` publishes them to `ghcr.io` as `latest`. A tag such as `v1.2.3` publishes `1.2.3` and `1.2`.
-- **Compose changes.** Test them with your own build: `docker compose -f compose.yaml -f compose.build.yaml up -d` from `deploy/`. Users download `compose.yaml` from `main`, so it must work with the `latest` images.
+- **Compose.** `compose.yaml` alone runs the published images, not your local code. Use the AppHost for development. To test a change to the deployment, build your own images: `docker compose -f compose.yaml -f compose.build.yaml up -d` from `deploy/`. Users download `compose.yaml` from `main`, so it must work with the `latest` images.
 - **Topics.** `dev/kafka-init/create-topics.sh` creates the Kafka topics for the AppHost and the integration tests. `deploy/compose.yaml` holds a copy, with each `$` written as `$$`. Change both.
