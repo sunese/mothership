@@ -130,7 +130,7 @@ secrets:
   imap-password:
     environment: IMAP_PASSWORD
 
-# Copy of kafka-init/create-topics.sh, which the AppHost and the integration tests run.
+# Copy of dev/kafka-init/create-topics.sh, which the AppHost and the integration tests run.
 # Keep both in step. $$ is a literal $ for Compose.
 # https://docs.docker.com/reference/compose-file/configs/
 configs:

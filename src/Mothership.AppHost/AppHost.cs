@@ -8,7 +8,7 @@ var kafka = builder.AddKafka("kafka")
 // One-shot topic creation. Same image and script as Compose. Uses the broker's internal
 // listener, which is the one reachable from another container.
 var kafkaInit = builder.AddContainer("kafka-init", "apache/kafka", "4.2.2")
-    .WithBindMount("../../deploy/kafka-init", "/kafka-init", isReadOnly: true)
+    .WithBindMount("../../dev/kafka-init", "/kafka-init", isReadOnly: true)
     .WithEntrypoint("/bin/bash")
     .WithArgs("/kafka-init/create-topics.sh")
     .WithEnvironment("ConnectionStrings__kafka", kafka.Resource.InternalEndpoint.Property(EndpointProperty.HostAndPort))

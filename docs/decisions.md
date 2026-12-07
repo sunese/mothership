@@ -8,7 +8,7 @@ Newest first. Removed and superseded decisions are in git history.
 - A GitHub Actions workflow (`.github/workflows/publish-images.yml`) builds the collector, summarizer and `Web` images for linux/amd64 and linux/arm64. Pull requests only build them. Pushes to `main` publish them to `ghcr.io/sunese/mothership-<app>` as `latest` and `sha-<short sha>`; version tags `vX.Y.Z` publish `X.Y.Z` and `X.Y`.
 - `deploy/compose.yaml` uses only these images, with the tag `${MOTHERSHIP_VERSION:-latest}`. A user needs `compose.yaml` and `.env.example`, not the repository.
 - `deploy/compose.build.yaml` adds `build:` and `pull_policy: build` to the three app services. `docker compose -f compose.yaml -f compose.build.yaml up -d` builds from source, as before.
-- `kafka-init` runs `apache/kafka:4.2.2` with `create-topics.sh` mounted from a Compose config with inline `content` (Compose 2.23.1 or later), instead of a bind mount of the file. `compose.yaml` holds a copy of `deploy/kafka-init/create-topics.sh`, with `$` written as `$$`; the AppHost and integration tests still use the file. Both must be changed together.
+- `kafka-init` runs `apache/kafka:4.2.2` with `create-topics.sh` mounted from a Compose config with inline `content` (Compose 2.23.1 or later), instead of a bind mount of the file. The file moves to `dev/kafka-init/create-topics.sh`, because only the AppHost and the integration tests use it. `compose.yaml` holds a copy, with `$` written as `$$`. Both must be changed together.
 - The workflow logs in with `GITHUB_TOKEN` and has `packages: write` only in the image job. No QEMU: the Dockerfiles cross-compile on the build platform.
 - Build cache: GitHub Actions cache (`type=gha`), one scope per image, because builds in the same scope overwrite each other's cache.
 
@@ -193,7 +193,7 @@ After the switch, only `docker compose config` was run against `deploy/compose.y
 
 **Decision.**
 - `tests/Mothership.IntegrationTests` starts the built collector and summarizer as separate processes (`dotnet <App>.dll` from each app's output directory), configured only by environment variables, as in Compose.
-- Kafka is `apache/kafka:4.2.2` through the Testcontainers Kafka module (KRaft), one broker per test class. Topics are created by running `deploy/kafka-init/create-topics.sh` inside the container.
+- Kafka is `apache/kafka:4.2.2` through the Testcontainers Kafka module (KRaft), one broker per test class. Topics are created by running `dev/kafka-init/create-topics.sh` inside the container.
 - The collector runs against GreenMail (`greenmail/standalone:2.1.15`) preloaded with the dev fixtures, one container per test. GreenMail's command log (`-Dgreenmail.verbose`) is checked against an allowlist of read-only IMAP commands.
 - GreenMail offers no STARTTLS on IMAP, so certificate pinning is tested against a minimal fake server in the test project that offers STARTTLS with a self-signed certificate.
 - The summarizer runs against a stub Ollama (Kestrel on a loopback port) that answers `/api/chat` and `/v1/systemone`, records each request, and can return error statuses or invalid answers.
@@ -461,7 +461,7 @@ The 9b summaries are also more complete: date, time and deadline for the dinner,
 - The checkpoint `{ uidValidity, lastUid }` is written to the compacted `mail.collector-state` topic, keyed by `Imap__AccountId`, after each mail's event. The collector reads the topic to the end on startup.
 - With a checkpoint whose UIDVALIDITY matches, the collector fetches every mail with a higher UID, read or not. Without one, or after a UIDVALIDITY change, it fetches the unread mails.
 - A UID search `n:*` always matches the highest UID, even when it is below `n` (RFC 9051, 6.4.9), so results are filtered to UIDs above the checkpoint.
-- Topics are created by `deploy/kafka-init/create-topics.sh` in the `apache/kafka:4.2.2` image. It creates each missing topic and sets its configuration on every run. The AppHost runs it as `kafka-init`, and every Kafka app waits for it.
+- Topics are created by `dev/kafka-init/create-topics.sh` in the `apache/kafka:4.2.2` image. It creates each missing topic and sets its configuration on every run. The AppHost runs it as `kafka-init`, and every Kafka app waits for it. Compose runs a copy (see "Compose runs published images").
 
 **Why at-least-once, not transactions.** One Kafka transaction for event and checkpoint would remove the duplicate after a crash between the two, but every consumer would then need `isolation.level=read_committed`. Consumers are already idempotent by mail id, so a rare duplicate is cheaper.
 

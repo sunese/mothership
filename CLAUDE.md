@@ -60,8 +60,9 @@ src/    Mothership.Contracts, Mothership.Collector, Mothership.Summarizer, Mothe
         Mothership.Notifier, Mothership.AppHost (dev only)
 tests/  one test project per app, plus Contracts.Tests, IntegrationTests and SmokeTests
 contracts/samples/  one JSON sample per event type and version, read by every language's tests
-dev/    fixtures (.eml, including hostile ones) and seed tooling
-deploy/ hand-written Compose file, kafka-init, .env.example, systemd units
+dev/    fixtures (.eml, including hostile ones), seed tooling and kafka-init/create-topics.sh
+        (AppHost and tests; deploy/compose.yaml holds a copy, change both)
+deploy/ hand-written Compose file, build override, .env.example, systemd units
 docs/   decisions.md
 ```
 
