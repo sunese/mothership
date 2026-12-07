@@ -8,7 +8,8 @@ type Project struct {
 	URL         string
 }
 
-templ Home(mails []inbox.Mail, ready bool) {
+// Home is the overview page. A nil section is a source that is off, and is not shown.
+templ Home(mail *MailSection) {
 	<!DOCTYPE html>
 	<html>
 		<head>
@@ -25,13 +26,19 @@ templ Home(mails []inbox.Mail, ready bool) {
 					<p class="mt-1 text-slate-600">Your personal assistant, where code holds the controls.</p>
 				</header>
 				<main class="mt-8 space-y-6">
-					@section("Mail") {
-						if !ready {
-							@empty("Loading mail", "Reading the event log. Reload in a moment.")
-						} else if len(mails) == 0 {
-							@empty("Nothing to show yet", "Collected mail will appear here.")
-						} else {
-							@mailList(mails)
+					if mail == nil {
+						@section("Sources") {
+							@empty("No sources are turned on", "Fill in a source's credentials in deploy/.env and restart Mothership.")
+						}
+					} else {
+						@section("Mail") {
+							if !mail.Ready {
+								@empty("Loading mail", "Reading the event log. Reload in a moment.")
+							} else if len(mail.Mails) == 0 {
+								@empty("Nothing to show yet", "Collected mail will appear here.")
+							} else {
+								@mailList(mail.Mails)
+							}
 						}
 					}
 				</main>

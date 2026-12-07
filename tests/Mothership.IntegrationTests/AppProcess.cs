@@ -120,5 +120,6 @@ public sealed class AppProcess : IAsyncDisposable
         || key.StartsWith("ConnectionStrings__", StringComparison.Ordinal)
         || key.StartsWith("Imap__", StringComparison.Ordinal)
         || key.StartsWith("Llm__", StringComparison.Ordinal)
+        || key.StartsWith("Mail__", StringComparison.Ordinal)
         || key.StartsWith("Telemetry__", StringComparison.Ordinal);
 }

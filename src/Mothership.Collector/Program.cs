@@ -21,6 +21,15 @@ var builder = Host.CreateApplicationBuilder(args);
 // The directory exists only in a container that is given secrets.
 builder.Configuration.AddSecretFiles();
 
+// Without credentials the owner has not turned mail on: exit without connecting to anything.
+if (!ImapCredentials.AreConfigured(builder.Configuration))
+{
+    using var off = builder.Build();
+    off.Services.GetRequiredService<ILogger<Program>>()
+        .LogInformation("Mail is off: Imap__Username and Imap__Password are not set. Exiting.");
+    return;
+}
+
 builder.Services.AddOptions<ImapOptions>()
     .Bind(builder.Configuration.GetRequiredSection("Imap"))
     .ValidateOnStart();

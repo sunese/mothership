@@ -2,10 +2,33 @@
 
 Newest first. Removed and superseded decisions are in git history.
 
+## 2026-12-07: A source is on when its credentials are set
+
+**Decision.**
+- No source is required. A source whose credentials are missing or empty is off: nothing reads it, nothing processes its events and the page does not show it.
+- The mail collector checks `Imap__Username` and `Imap__Password` after the secret files are added. If both are missing or empty, it logs "Mail is off" and exits with code 0 before connecting to Kafka or IMAP. If only one is set, `ImapOptionsValidator` fails startup as before.
+- The summarizer and `Web` get no credentials. They read `Mail__Enabled`: `true` is on; missing, empty or `false` is off; any other value fails startup. With mail off the summarizer exits with code 0, and `Web` does not consume `mail.events` and shows no mail section. With every source off, the page says that no source is turned on.
+- In Compose, `Mail__Enabled` is `${IMAP_USERNAME:+true}`: `true` when `IMAP_USERNAME` has a value, otherwise empty. Compose no longer requires `IMAP_HOST` or `IMAP_CERTIFICATE_FINGERPRINT`; the collector requires them when mail is on.
+- The collector and summarizer use `restart: on-failure`, so an exit with code 0 leaves them stopped. A crash still restarts them.
+- The AppHost sets `Mail__Enabled=true`; the collector's dev credentials come from `appsettings.Development.json`.
+
+**Why.** The owner fills in only the sources they want. Turning a source off by leaving its credentials empty needs no separate switch that could disagree with them. An app that has nothing to do exits rather than idling with open connections. The summarizer and `Web` get a boolean instead of credentials, so no app gains access it does not use. An unknown value fails closed instead of hiding a source.
+
+**Consequences.**
+- Events already in `mail.events` stay in the log when mail is turned off. They are not shown or summarized until mail is turned on again.
+- The credential lines must stay in `deploy/.env`, even when empty: a secret whose variable is unset makes `docker compose up` fail. An empty variable creates no secret file.
+- `Mail__Enabled` follows `IMAP_USERNAME` only. With a username but no password, `Web` shows the mail section while the collector fails startup and names the missing setting.
+
+**Verified.** `docker compose config` with empty credentials gives `Mail__Enabled: ""`, and with a username gives `"true"`. With Docker Desktop 29.1.3 and Compose v2.40.3, an empty variable for an environment-sourced secret creates no file in `/run/secrets`, and an unset one makes `docker compose run` fail with `environment variable ... required by secret ... is not set`. Integration tests start the collector without credentials and the summarizer without `Mail__Enabled`; both exit with code 0, and the summarizer sends nothing to the stub Ollama. The full Compose stack has not been run with mail off.
+
+**Sources.**
+- Interpolation (`${VAR:+replacement}`): https://docs.docker.com/reference/compose-file/interpolation/
+- Restart policies: https://docs.docker.com/reference/compose-file/services/#restart
+
 ## 2026-12-07: The deployment works with any IMAP server that supports STARTTLS
 
 **Decision.**
-- `deploy/.env` names a generic IMAP server: `IMAP_HOST`, `IMAP_USERNAME`, `IMAP_PASSWORD` and `IMAP_CERTIFICATE_FINGERPRINT` are required. `IMAP_PORT` defaults to 143, `MAIL_ACCOUNT_ID` to `mail`.
+- `deploy/.env` names a generic IMAP server: `IMAP_HOST`, `IMAP_USERNAME`, `IMAP_PASSWORD` and `IMAP_CERTIFICATE_FINGERPRINT`, all needed to turn mail on (see "A source is on when its credentials are set"). `IMAP_PORT` defaults to 143, `MAIL_ACCOUNT_ID` to `mail`.
 - Proton Mail Bridge and its socket proxy (next entry) are an optional setup, described as a tip in `README.md`.
 
 **Why.** The collector only needs IMAP with STARTTLS and a pinned certificate. Nothing in it depends on Bridge.
@@ -54,7 +77,7 @@ sudo systemctl enable --now proton-bridge-docker.socket
 - Kafka is not published to the host. Only containers on the Compose network reach it. Topic auto-creation is off.
 - Kafka sets every required property, because setting any `KAFKA_*` variable drops all image defaults. `KAFKA_LOG_DIRS` is `/var/lib/kafka/data` on the `kafka-data` volume (the image default is under `/tmp`).
 - All settings are in one file, `deploy/.env`, copied from `deploy/.env.example`. Compose reads it for interpolation only. Each service lists its own variables under `environment`, so an app sees only its own settings. There is no `env_file`.
-- Settings that rarely change have defaults in `compose.yaml` (`${VAR:-default}`). `.env` needs only the IMAP host, username, password and certificate fingerprint. `DOTNET_ENVIRONMENT=Production` and `Imap__UseTls=true` are fixed in `compose.yaml`.
+- Settings that rarely change have defaults in `compose.yaml` (`${VAR:-default}`). `.env` needs only the settings of the sources the owner turns on (see "A source is on when its credentials are set"). `DOTNET_ENVIRONMENT=Production` and `Imap__UseTls=true` are fixed in `compose.yaml`.
 - The summarizer reaches Ollama on the Docker host as `host.docker.internal` (`extra_hosts: host-gateway`), or at a local-network address. Its local-network check applies either way.
 - `Web` is built in `golang:1.27`. The build runs `go tool templ generate` and the Tailwind standalone CLI v4.3.3, downloaded from the GitHub release and checked against its SHA-256. The binary is static (`CGO_ENABLED=0`) and runs on `gcr.io/distroless/static-debian13:nonroot` (UID 65532, no shell). Its port is published on `MOTHERSHIP_WEB_PORT` (default 8080).
 - The notifier has a Dockerfile but no Compose service until it does something.
@@ -70,7 +93,7 @@ sudo systemctl enable --now proton-bridge-docker.socket
 - The summarizer, in Production, reached Ollama on the host through `host.docker.internal` and appended `MailSummarized`.
 - `Web` serves the page and the CSS, and answers `POST /` with 405.
 
-After the switch, only `docker compose config` was run against `deploy/compose.yaml`: it fails without the certificate fingerprint and does not print secret values. The full stack has not been run again.
+After the switch, only `docker compose config` was run against `deploy/compose.yaml`: it does not print secret values. The full stack has not been run again.
 
 **Not verified.**
 - Linux Docker Engine. On Linux, `host.docker.internal` resolves to the Docker bridge gateway, and Ollama must listen on it, not only on 127.0.0.1.
@@ -101,7 +124,7 @@ After the switch, only `docker compose config` was run against `deploy/compose.y
 **Decision.**
 - In Compose, credentials (for now `Imap__Username` and `Imap__Password`) are Compose secrets sourced from variables in `deploy/.env` (`environment:` on the top-level secret), mounted at `/run/secrets/<key>` with `target` set to the key in the double-underscore form, `uid` and `gid` 1654 and `mode` 0400.
 - The collector adds `AddSecretFiles()`, a wrapper around `AddKeyPerFile("/run/secrets", optional: true)` (`Microsoft.Extensions.Configuration.KeyPerFile` 11.0.0) after the default sources, so a secret file wins over environment variables and command-line arguments.
-- The provider is optional: outside a container the directory does not exist and adds nothing, so `dotnet run`, the AppHost and the integration tests are unchanged. A container started without its secrets fails startup in `ImapOptionsValidator`.
+- The provider is optional: outside a container the directory does not exist and adds nothing, so `dotnet run`, the AppHost and the integration tests are unchanged. A container started without its secrets has mail off (see "A source is on when its credentials are set").
 - `ImapOptionsValidator` rejects `Imap__Username` and `Imap__Password` that start or end with whitespace or control characters.
 - The container runs as the .NET images' non-root `app` user (UID and GID 1654).
 - `deploy/.env` is ignored by git. The README tells the user to make it mode `0600`.

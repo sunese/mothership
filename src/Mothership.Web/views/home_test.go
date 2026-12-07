@@ -13,10 +13,31 @@ import (
 func renderHome(t *testing.T, mails []inbox.Mail, ready bool) string {
 	t.Helper()
 	var buf bytes.Buffer
-	if err := Home(mails, ready).Render(context.Background(), &buf); err != nil {
+	if err := Home(&MailSection{Mails: mails, Ready: ready}).Render(context.Background(), &buf); err != nil {
 		t.Fatal(err)
 	}
 	return buf.String()
+}
+
+func TestHomeWithMailOffShowsNoMailSection(t *testing.T) {
+	var buf bytes.Buffer
+	if err := Home(nil).Render(context.Background(), &buf); err != nil {
+		t.Fatal(err)
+	}
+	html := buf.String()
+
+	if strings.Contains(html, ">Mail<") {
+		t.Error("mail section rendered while mail is off")
+	}
+	if !strings.Contains(html, "No sources are turned on") {
+		t.Error("no-sources message not rendered")
+	}
+}
+
+func TestHomeWithMailOnHidesNoSourcesMessage(t *testing.T) {
+	if html := renderHome(t, nil, true); strings.Contains(html, "No sources are turned on") {
+		t.Error("no-sources message rendered while mail is on")
+	}
 }
 
 func TestHomeEscapesMailFields(t *testing.T) {
