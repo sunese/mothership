@@ -42,7 +42,7 @@ Questions every new source must answer before it is built:
 
 Candidates:
 
-- **Calendar.** Upcoming events, conflicts and changes, summarized into a daily picture. Verify how a Proton Calendar can be read locally and read-only (Proton Bridge, an ICS share link or an export); a share link is an internet source. Invitations that arrive by mail are already seen by the mail collector.
+- **Calendar.** Upcoming events, conflicts and changes, summarized into a daily picture. Verify how a calendar can be read locally and read-only (CalDAV, an ICS share link or an export); a share link is an internet source. Invitations that arrive by mail are already seen by the mail collector.
 - **RSS and Atom feeds.** Summarize new items and flag those the owner is likely to find interesting.
   - [ ] Interests: the owner writes what they care about in a versioned file (not edited through `Web`, which is GET-only). The decision model scores each item against it; code applies the threshold. Record the interests version on each event, like `promptVersion`. A changed interests file does not rescore old items; rescoring is an explicit command.
   - [ ] Internet access: fetching feeds breaks "every endpoint is on the local network". Decide the exception: a feed list in configuration, HTTPS only, no redirects to private addresses, size and time limits, conditional GET, and no access to any other source's topics.
