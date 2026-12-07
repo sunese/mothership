@@ -61,7 +61,7 @@ src/    Mothership.Contracts, Mothership.Collector, Mothership.Summarizer, Mothe
 tests/  one test project per app, plus Contracts.Tests, IntegrationTests and SmokeTests
 contracts/samples/  one JSON sample per event type and version, read by every language's tests
 dev/    fixtures (.eml, including hostile ones) and seed tooling
-deploy/ hand-written Compose file, kafka-init, per-app *.env.example
+deploy/ hand-written Compose file, kafka-init, .env.example, systemd units
 docs/   decisions.md
 ```
 
@@ -123,10 +123,10 @@ src/Mothership.Contracts/      Topics.cs, EventHeaders.cs, EventJson.cs
 ## Configuration
 
 - .NET layering: `appsettings.json` (safe defaults only), `appsettings.Development.json` (no secrets), user secrets in dev, environment variables, then secret files in `/run/secrets` (key-per-file, optional), which win. Only collectors, the apps with credentials, read secret files.
-- In Compose, credentials are file-based Compose secrets, never environment variables. Each file is named after its key in the double-underscore form (`Imap__Password`), owned by the container's user and mode `0400`.
+- In Compose, credentials reach the container as Compose secrets in `/run/secrets`, never as environment variables. The secrets are sourced from variables in `deploy/.env`, and each is targeted at its key in the double-underscore form (`Imap__Password`), owned by the container's user and mode `0400`.
 - Typed options with `ValidateOnStart`. Missing or invalid settings fail startup clearly. Apps in other languages read the same environment variables and follow the same rules.
 - Env var names use the .NET double-underscore form in every app, for example `Imap__Host`.
-- Commit `*.env.example` only, one per app, so each app sees only its own settings.
+- Deployment settings are in one `deploy/.env`, copied from the committed `deploy/.env.example`. Compose uses it for interpolation only; each service lists its own variables under `environment`, so each app sees only its own settings. `.env` needs only what has no safe default.
 
 ## Build and test
 
