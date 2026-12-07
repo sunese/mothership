@@ -192,6 +192,21 @@ func TestHomeEscapesSummary(t *testing.T) {
 	}
 }
 
+func TestHomeConfiguresHtmxWithoutEval(t *testing.T) {
+	html := renderHome(t, nil, true)
+
+	for _, want := range []string{
+		`name="htmx-config"`,
+		"&#34;allowEval&#34;:false",
+		"&#34;allowScriptTags&#34;:false",
+		"&#34;includeIndicatorStyles&#34;:false",
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("rendered HTML does not contain %q", want)
+		}
+	}
+}
+
 func TestHomeShowsSkippedReason(t *testing.T) {
 	html := renderHome(t, []inbox.Mail{{ID: "mail-7-43", Skipped: true, SkipReason: "TooLarge"}}, true)
 
