@@ -1,0 +1,29 @@
+# Builds the images from source instead of pulling them. Needs a clone of the repository.
+# Run from this folder:
+#   docker compose -f compose.yaml -f compose.build.yaml up -d
+# Compose merges this file into compose.yaml; each service keeps its image name.
+# pull_policy: build builds the image on every up, and never pulls it.
+# https://docs.docker.com/compose/how-tos/multiple-compose-files/merge/
+
+services:
+  kafka-init:
+    build:
+      context: kafka-init
+    pull_policy: build
+
+  collector:
+    build:
+      context: ..
+      dockerfile: src/Mothership.Collector/Dockerfile
+    pull_policy: build
+
+  summarizer:
+    build:
+      context: ..
+      dockerfile: src/Mothership.Summarizer/Dockerfile
+    pull_policy: build
+
+  web:
+    build:
+      context: ../src/Mothership.Web
+    pull_policy: build
