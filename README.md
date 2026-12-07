@@ -94,6 +94,23 @@ Mail and summaries are kept in the `mothership_kafka-data` volume. `docker compo
 
 The overview page is published on port 8080 of every network interface of the server. Change it with `MOTHERSHIP_WEB_PORT` in `.env`. The page has no login, so keep the port closed to the internet.
 
+## Dashboard
+
+A standalone [Aspire dashboard](https://aspire.dev/dashboard/standalone/) shows the logs, traces and metrics of the collector and summarizer. The web app sends none.
+
+Open `http://<server>:18888` and enter the token from the dashboard's log:
+
+```sh
+docker compose logs dashboard
+```
+
+The token is the value after `login?t=`. The login link in the log says `localhost`; from another machine, replace it with the server's name or address. A restart of the dashboard creates a new token.
+
+- The data is kept in memory and lost when the dashboard restarts.
+- It holds no mail text, but logs carry mail ids and the typed decisions.
+- The page is served over `http`, so the token is sent unencrypted. Keep the port closed to the internet.
+- To reach it from the server only, set `MOTHERSHIP_DASHBOARD_PORT=127.0.0.1:18888` in `.env` and use an SSH tunnel: `ssh -L 18888:127.0.0.1:18888 <server>`, then open `http://localhost:18888`. Change the port in the same variable if 18888 is taken.
+
 ## Troubleshooting
 
 - **`environment variable "IMAP_PASSWORD" required by secret ... is not set`**: `.env` is missing or a line was removed. Run `docker compose` from the folder with `compose.yaml` and `.env`, and keep `IMAP_USERNAME=` and `IMAP_PASSWORD=` in `.env`, empty if mail is off.

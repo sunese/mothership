@@ -65,6 +65,8 @@ services:
       Imap__CertificateFingerprint: ${IMAP_CERTIFICATE_FINGERPRINT:-}
       Imap__PollingIntervalSeconds: ${MAIL_POLLING_INTERVAL_SECONDS:-60}
       Imap__Since: ${MAIL_SINCE:-}
+      OTEL_SERVICE_NAME: collector
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://dashboard:18889
     # Lets Imap__Host name an IMAP server on the Docker host as host.docker.internal.
     extra_hosts:
       - host.docker.internal:host-gateway
@@ -97,6 +99,8 @@ services:
       Llm__Endpoint: ${OLLAMA_ENDPOINT:-http://host.docker.internal:11434}
       Llm__Model: ${OLLAMA_MODEL:-qwen3.5:9b}
       Llm__DecisionModel: ${OLLAMA_DECISION_MODEL:-nimble:9b-q4_K_M}
+      OTEL_SERVICE_NAME: summarizer
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://dashboard:18889
     # Lets Llm__Endpoint name Ollama on the Docker host as host.docker.internal.
     extra_hosts:
       - host.docker.internal:host-gateway
@@ -117,6 +121,21 @@ services:
     depends_on:
       kafka-init:
         condition: service_completed_successfully
+    restart: unless-stopped
+
+  # Standalone Aspire dashboard: logs, traces and metrics of the collector and summarizer, kept
+  # in memory. Only the UI port is published; OTLP is reachable inside the Compose network only.
+  # The UI asks for the token that the dashboard logs when it starts.
+  # https://aspire.dev/dashboard/standalone/
+  # https://aspire.dev/dashboard/configuration/
+  dashboard:
+    image: mcr.microsoft.com/aspire/dashboard:17.0.0
+    environment:
+      # No usage data to Microsoft, and no telemetry HTTP API.
+      ASPIRE_DASHBOARD_TELEMETRY_OPTOUT: "true"
+      ASPIRE_DASHBOARD_API_DISABLED: "true"
+    ports:
+      - ${MOTHERSHIP_DASHBOARD_PORT:-18888}:18888
     restart: unless-stopped
 
   # The notifier has an image (src/Mothership.Notifier/Dockerfile) but no service yet:
