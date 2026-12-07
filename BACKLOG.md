@@ -27,6 +27,31 @@ Decided: C#, Ollama only through `Llm__Endpoint` and `Llm__Model`, no cloud, no 
 
 ## Deferred
 
+### Further sources
+
+Mail is the first source. Each new source is its own collector app with its own topics and events (see "Mail is the first source; each source is its own collector app" in `docs/decisions.md`). Build none before phase 1 is done.
+
+Questions every new source must answer before it is built:
+
+- [ ] **Network.** Is the source read on the local network, or does it need the internet? An internet source needs its own decision (see the "Local network only" principle in `CLAUDE.md`).
+- [ ] **Read-only access.** Which narrowest credential or API reads it without being able to change it?
+- [ ] **Item id.** A deterministic id that survives re-reading, like `<accountId>-<uidValidity>-<uid>` for mail.
+- [ ] **Sanitizing.** What turns the content into capped plain text, and which hostile fixtures test it.
+- [ ] **Summarizing.** Which decision-model questions and output fields fit this source, and whether it shares the summarizer with mail.
+- [ ] **Page.** How its items appear in `Web` next to mail.
+
+Candidates:
+
+- **Calendar.** Upcoming events, conflicts and changes, summarized into a daily picture. Verify how a Proton Calendar can be read locally and read-only (Proton Bridge, an ICS share link or an export); a share link is an internet source. Invitations that arrive by mail are already seen by the mail collector.
+- **RSS and Atom feeds.** Summarize new items and flag those the owner is likely to find interesting.
+  - [ ] Interests: the owner writes what they care about in a versioned file (not edited through `Web`, which is GET-only). The decision model scores each item against it; code applies the threshold. Record the interests version on each event, like `promptVersion`. A changed interests file does not rescore old items; rescoring is an explicit command.
+  - [ ] Internet access: fetching feeds breaks "every endpoint is on the local network". Decide the exception: a feed list in configuration, HTTPS only, no redirects to private addresses, size and time limits, conditional GET, and no access to any other source's topics.
+  - [ ] Links: an item's article link is the point of a feed, but `CLAUDE.md` forbids links derived from source content. Decide whether and how a feed link may be shown.
+- **Document folder.** A local folder where the owner drops scanned letters and PDFs. Local only. Needs text extraction (and OCR for scans), with the same sanitizing and caps as mail.
+- **Bank and card transactions.** CSV or CAMT exports dropped in a local folder, summarized into unusual or recurring charges. No bank API: that needs internet access and credentials that can do more than read.
+- **Home Assistant.** Events from a Home Assistant instance on the local network (for example a door left open or a device offline), Verify whether its tokens can be limited to reading.
+- **GitHub notifications.** Mentions, review requests and failed runs, through a token limited to reading notifications. An internet source.
+
 ### Closet desktop as the Ollama machine
 
 Ryzen 7 2700X, 16 GB, GTX 1070 Ti (8 GB). Ollama supports the card with NVIDIA driver 570 or newer. Candidate model `qwen3.5:9b` (6.6 to 7.6 GB, may not fit with long mails), fallback `qwen3.5:4b`. Needs Ollama listening on the local network and `Llm__Endpoint` pointed at it.

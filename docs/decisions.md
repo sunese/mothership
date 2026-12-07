@@ -69,6 +69,18 @@ sudo systemctl enable --now proton-bridge-docker.socket
 - Kafka image configuration: https://github.com/apache/kafka/blob/trunk/docker/examples/README.md and https://hub.docker.com/r/apache/kafka
 - Compose file reference: https://docs.docker.com/reference/compose-file/ (secrets, interpolation, `env_file`, `depends_on`)
 
+## 2026-12-07: Mail is the first source; each source is its own collector app
+
+**Decision.**
+- Mothership reads any number of sources. Mail is the only one built. Candidates (calendar, RSS feeds and others) are in `BACKLOG.md`.
+- Each source gets its own collector app, with its own credentials, topics (`<source>.events`, `<source>.collector-state`, `<source>.events.dead-letter`), event types and sanitizer. There is no generic collector.
+- "Mail data never leaves the local network" applies to data from every source.
+- Reading a source from outside the local network (for example an RSS feed on the internet) is not covered by that entry. Each such source needs its own decision before it is built.
+
+**Why.** A collector holds one source's credentials and network access. Keeping each in its own app and topics means a collector with internet access cannot read another source's events, which "Capabilities are granted, never assumed" in `CLAUDE.md` requires.
+
+**Open.** How summarization and `Web` handle more than one source (one summarizer per source or one shared, a common summary event or one per source). Decided when the second source is built.
+
 ## 2026-12-07: Credentials are Compose secrets, read with the key-per-file provider
 
 **Decision.**
