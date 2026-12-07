@@ -62,6 +62,9 @@ public sealed class SummarizerTests(KafkaFixture kafka) : IClassFixture<KafkaFix
         Assert.Equal(Model, summarized.Model);
         Assert.Equal(DecisionModel, summarized.DecisionModel);
         Assert.Equal(1, summarized.PromptVersion);
+        Assert.Equal(
+            [MailCollected.EventType, SummarizationStarted.EventType, MailSummarized.EventType],
+            kafka.ReadAll(Topics.MailEvents).Where(r => r.Key == collected.MailId).Select(r => r.EventType));
     }
 
     [Fact]

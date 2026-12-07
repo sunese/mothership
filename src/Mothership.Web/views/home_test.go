@@ -161,15 +161,60 @@ func TestHomeShowsPendingAndFailedSummaries(t *testing.T) {
 		{ID: "b", Summary: inbox.Summary{State: inbox.SummaryFailed}},
 	}, true)
 
-	if !strings.Contains(html, "Not summarized yet") || !strings.Contains(html, "Summary failed") {
+	if !strings.Contains(html, "Queued for summary") || !strings.Contains(html, "Summary failed") {
 		t.Error("pending or failed state not rendered")
+	}
+}
+
+func TestHomePollsOnlyUnfinishedSummaries(t *testing.T) {
+	tests := map[string]struct {
+		state   inbox.SummaryState
+		trigger string
+	}{
+		"pending": {inbox.SummaryPending, `hx-trigger="every 5s"`},
+		"running": {inbox.SummaryRunning, `hx-trigger="every 2s"`},
+		"done":    {inbox.SummaryDone, ""},
+		"failed":  {inbox.SummaryFailed, ""},
+	}
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			html := renderHome(t, []inbox.Mail{{ID: "mail-7-42", Summary: inbox.Summary{State: test.state}}}, true)
+
+			if test.trigger == "" {
+				if strings.Contains(html, "hx-get") {
+					t.Error("a finished summary is polled")
+				}
+				return
+			}
+			if !strings.Contains(html, `hx-get="/mail/mail-7-42/summary"`) || !strings.Contains(html, test.trigger) {
+				t.Errorf("want polling with %s", test.trigger)
+			}
+		})
+	}
+}
+
+func TestHomeShowsSpinnerWhileSummarizing(t *testing.T) {
+	html := renderHome(t, []inbox.Mail{{ID: "mail-7-42", Summary: inbox.Summary{State: inbox.SummaryRunning}}}, true)
+
+	if !strings.Contains(html, "animate-spin") || !strings.Contains(html, "Summarizing") {
+		t.Error("spinner not rendered")
+	}
+}
+
+func TestHomeKeepsUnexpectedIDsOutOfHtmxAttributes(t *testing.T) {
+	for _, id := range []string{"", "mail", "../../x", "mail-7-42?a=b", `mail-7-42" hx-on="x`, "Mail-7-42"} {
+		html := renderHome(t, []inbox.Mail{{ID: id}}, true)
+
+		if strings.Contains(html, "hx-get") {
+			t.Errorf("%q: used in an htmx attribute", id)
+		}
 	}
 }
 
 func TestHomeShowsNoSummaryStateForSkippedMail(t *testing.T) {
 	html := renderHome(t, []inbox.Mail{{ID: "mail-7-43", Skipped: true, SkipReason: "TooLarge"}}, true)
 
-	if strings.Contains(html, "Not summarized yet") {
+	if strings.Contains(html, "Queued for summary") || strings.Contains(html, "hx-get") {
 		t.Error("skipped mail shown as waiting for a summary")
 	}
 }

@@ -173,6 +173,7 @@ public class MailEventHandlerTests
     [Theory]
     [InlineData("MailSkipped")]
     [InlineData("MailSummarized")]
+    [InlineData("SummarizationStarted")]
     [InlineData("SomethingFromTheFuture")]
     [InlineData(null)]
     public async Task Other_event_types_are_ignored(string? eventType)
@@ -199,7 +200,17 @@ public class MailEventHandlerTests
 
         await Handler().HandleAsync(MailCollected.EventType, EventJson.Serialize(TestMail.Collected()), TestContext.Current.CancellationToken);
 
-        Assert.IsType<MailSummarized>(Assert.Single(publisher.Published));
+        Assert.Collection(publisher.Published,
+            e =>
+            {
+                var started = Assert.IsType<SummarizationStarted>(e);
+                Assert.Equal("mail-7-42.summarization-started", started.EventId);
+                Assert.Equal("mail-7-42.collected", started.CausationId);
+                Assert.Equal("mail-7-42", started.CorrelationId);
+                Assert.Equal(("m", "d", MailPrompt.Version), (started.Model, started.DecisionModel, started.PromptVersion));
+                Assert.Equal(TestMail.Now, started.OccurredAt);
+            },
+            e => Assert.IsType<MailSummarized>(e));
     }
 
     [Fact]
@@ -210,6 +221,8 @@ public class MailEventHandlerTests
 
         await Handler().HandleAsync(MailCollected.EventType, EventJson.Serialize(TestMail.Collected()), TestContext.Current.CancellationToken);
 
-        Assert.IsType<SummarizationFailed>(Assert.Single(publisher.Published));
+        Assert.Collection(publisher.Published,
+            e => Assert.IsType<SummarizationStarted>(e),
+            e => Assert.IsType<SummarizationFailed>(e));
     }
 }

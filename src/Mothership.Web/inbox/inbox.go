@@ -35,6 +35,8 @@ type SummaryState int
 const (
 	// SummaryPending means no summary event has been seen yet.
 	SummaryPending SummaryState = iota
+	// SummaryRunning means the summarizer has started and no result is in yet.
+	SummaryRunning
 	// SummaryDone means the mail was summarized.
 	SummaryDone
 	// SummaryFailed means summarizing failed.
@@ -74,8 +76,9 @@ func New() *Inbox {
 
 // Apply updates the inbox with one event. Unknown event types are ignored.
 // Applying the same event again leaves the inbox unchanged. Summaries are kept
-// apart from mails, so the order of a mail's events does not matter and a
-// mail collected again keeps its summary.
+// apart from mails, so a summary event may arrive before its mail and a mail
+// collected again keeps its summary. A summary is not replaced by the news that
+// summarizing started again.
 func (in *Inbox) Apply(eventType string, value []byte) error {
 	switch eventType {
 	case events.MailCollectedType:
@@ -107,6 +110,12 @@ func (in *Inbox) Apply(eventType string, value []byte) error {
 			m.SentAt = *e.SentAt
 		}
 		return in.putMail(m)
+	case events.SummarizationStartedType:
+		var e events.SummarizationStarted
+		if err := json.Unmarshal(value, &e); err != nil {
+			return fmt.Errorf("decode %s: %w", eventType, err)
+		}
+		return in.putStarted(e.MailID)
 	case events.MailSummarizedType:
 		var e events.MailSummarized
 		if err := json.Unmarshal(value, &e); err != nil {
@@ -150,6 +159,28 @@ func (in *Inbox) putSummary(mailID string, s Summary) error {
 	defer in.mu.Unlock()
 	in.summaries[mailID] = s
 	return nil
+}
+
+// putStarted marks a mail as being summarized, unless it already has a summary.
+func (in *Inbox) putStarted(mailID string) error {
+	if mailID == "" {
+		return errors.New("event has no mail id")
+	}
+	in.mu.Lock()
+	defer in.mu.Unlock()
+	if in.summaries[mailID].State != SummaryDone {
+		in.summaries[mailID] = Summary{State: SummaryRunning}
+	}
+	return nil
+}
+
+// Mail returns the mail with the given id and its summary, and whether there is one.
+func (in *Inbox) Mail(id string) (Mail, bool) {
+	in.mu.RLock()
+	defer in.mu.RUnlock()
+	m, ok := in.mails[id]
+	m.Summary = in.summaries[id]
+	return m, ok
 }
 
 // Mails returns every mail with its summary, newest first. Mails without a

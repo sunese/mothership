@@ -22,6 +22,25 @@ public sealed class MailSummarizer(
     SummarizerTelemetry telemetry,
     ILogger<MailSummarizer> logger)
 {
+    /// <summary>The event to append before <see cref="SummarizeAsync"/>.</summary>
+    public SummarizationStarted Started(MailCollected mail)
+    {
+        var settings = options.Value;
+        var now = timeProvider.GetUtcNow();
+        return new SummarizationStarted(
+            SchemaVersion: SummarizationStarted.CurrentSchemaVersion,
+            EventId: $"{mail.MailId}.summarization-started",
+            MailId: mail.MailId,
+            AccountId: mail.AccountId,
+            OccurredAt: now,
+            RecordedAt: now,
+            CorrelationId: mail.CorrelationId,
+            CausationId: mail.EventId,
+            Model: settings.Model,
+            DecisionModel: settings.DecisionModel,
+            PromptVersion: MailPrompt.Version);
+    }
+
     /// <summary>
     /// One span per mail, with the model calls of every attempt as children. Logs and tags carry
     /// the mail id, attempt numbers, reasons and the typed decision, never mail text or model output.

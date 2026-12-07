@@ -124,6 +124,56 @@ func TestCollectedMailIsPending(t *testing.T) {
 	}
 }
 
+func TestStartedMailIsRunningUntilTheResult(t *testing.T) {
+	in := New()
+	mustApply(t, in, events.MailCollectedType, readSample(t, "MailCollected.v1.json"))
+	mustApply(t, in, events.SummarizationStartedType, readSample(t, "SummarizationStarted.v1.json"))
+
+	if got := in.Mails()[0].Summary; got != (Summary{State: SummaryRunning}) {
+		t.Errorf("Summary = %+v, want running", got)
+	}
+
+	mustApply(t, in, events.MailSummarizedType, readSample(t, "MailSummarized.v1.json"))
+	if got := in.Mails()[0].Summary.State; got != SummaryDone {
+		t.Errorf("Summary.State = %v, want SummaryDone", got)
+	}
+}
+
+func TestStartedAgainKeepsAnExistingSummary(t *testing.T) {
+	in := New()
+	mustApply(t, in, events.MailCollectedType, readSample(t, "MailCollected.v1.json"))
+	mustApply(t, in, events.MailSummarizedType, readSample(t, "MailSummarized.v1.json"))
+	mustApply(t, in, events.SummarizationStartedType, readSample(t, "SummarizationStarted.v1.json"))
+
+	if got := in.Mails()[0].Summary.State; got != SummaryDone {
+		t.Errorf("Summary.State = %v, want SummaryDone", got)
+	}
+}
+
+func TestStartedAfterAFailureIsRunning(t *testing.T) {
+	in := New()
+	mustApply(t, in, events.MailCollectedType, readSample(t, "MailCollected.v1.json"))
+	mustApply(t, in, events.SummarizationFailedType, []byte(`{"mailId":"mail-7-42"}`))
+	mustApply(t, in, events.SummarizationStartedType, readSample(t, "SummarizationStarted.v1.json"))
+
+	if got := in.Mails()[0].Summary.State; got != SummaryRunning {
+		t.Errorf("Summary.State = %v, want SummaryRunning", got)
+	}
+}
+
+func TestMailByID(t *testing.T) {
+	in := New()
+	mustApply(t, in, events.MailCollectedType, readSample(t, "MailCollected.v1.json"))
+	mustApply(t, in, events.MailSummarizedType, readSample(t, "MailSummarized.v1.json"))
+
+	if got, ok := in.Mail("mail-7-42"); !ok || got.Summary.State != SummaryDone {
+		t.Errorf("Mail() = %+v, %v; want the summarized mail", got, ok)
+	}
+	if _, ok := in.Mail("mail-7-99"); ok {
+		t.Error("Mail() found a mail that was never collected")
+	}
+}
+
 func TestFlagged(t *testing.T) {
 	if (Summary{}).Flagged() || !(Summary{Phishing: true}).Flagged() || !(Summary{AIInstructions: true}).Flagged() {
 		t.Error("Flagged() should be true exactly when phishing or AI instructions is set")
