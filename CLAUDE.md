@@ -121,7 +121,7 @@ src/Mothership.Contracts/      Topics.cs, EventHeaders.cs, EventJson.cs
 
 ## Configuration
 
-- .NET layering: `appsettings.json` (safe defaults only), `appsettings.Development.json` (no secrets), user secrets in dev, environment variables, then secret files in `/run/secrets` (key-per-file, optional), which win.
+- .NET layering: `appsettings.json` (safe defaults only), `appsettings.Development.json` (no secrets), user secrets in dev, environment variables, then secret files in `/run/secrets` (key-per-file, optional), which win. Only the collector, the one app with credentials, reads secret files.
 - In Compose, credentials are file-based Compose secrets, never environment variables. Each file is named after its key in the double-underscore form (`Imap__Password`), owned by the container's user and mode `0400`.
 - Typed options with `ValidateOnStart`. Missing or invalid settings fail startup clearly. Apps in other languages read the same environment variables and follow the same rules.
 - Env var names use the .NET double-underscore form in every app, for example `Imap__Host`.

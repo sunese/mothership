@@ -26,6 +26,10 @@ public class ImapOptionsValidator(IHostEnvironment hostEnvironment) : IValidateO
             failures.Add("Imap__Username is required.");
         if (string.IsNullOrWhiteSpace(settings.Password))
             failures.Add("Imap__Password is required.");
+        if (HasEdgeWhitespaceOrControl(settings.Username))
+            failures.Add("Imap__Username must not start or end with whitespace or control characters.");
+        if (HasEdgeWhitespaceOrControl(settings.Password))
+            failures.Add("Imap__Password must not start or end with whitespace or control characters.");
         if (settings.PollingIntervalSeconds < 1)
             failures.Add("Imap__PollingIntervalSeconds must be at least 1.");
         if (settings.MaxMessageBytes < 1)
@@ -41,6 +45,11 @@ public class ImapOptionsValidator(IHostEnvironment hostEnvironment) : IValidateO
             ? ValidateOptionsResult.Success
             : ValidateOptionsResult.Fail(failures);
     }
+
+    private static bool HasEdgeWhitespaceOrControl(string? value) =>
+        value is { Length: > 0 } && (IsWhitespaceOrControl(value[0]) || IsWhitespaceOrControl(value[^1]));
+
+    private static bool IsWhitespaceOrControl(char c) => char.IsWhiteSpace(c) || char.IsControl(c);
 
     private static bool IsAccountId(string? value) =>
         value is { Length: > 0 and <= MaxAccountIdLength } && value.All(c => char.IsAsciiDigit(c) || char.IsAsciiLetterLower(c));

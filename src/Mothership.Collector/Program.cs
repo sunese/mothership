@@ -19,8 +19,7 @@ var builder = Host.CreateApplicationBuilder(args);
 // Docker Compose secrets: one file per key, named in the double-underscore form (Imap__Password).
 // Added after environment variables and command-line arguments, so secret files win.
 // The directory exists only in a container that is given secrets.
-// https://learn.microsoft.com/dotnet/core/extensions/configuration-providers#key-per-file-configuration-provider
-builder.Configuration.AddKeyPerFile("/run/secrets", optional: true);
+builder.Configuration.AddSecretFiles();
 
 builder.Services.AddOptions<ImapOptions>()
     .Bind(builder.Configuration.GetRequiredSection("Imap"))

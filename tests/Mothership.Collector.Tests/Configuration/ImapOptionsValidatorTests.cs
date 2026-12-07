@@ -33,4 +33,21 @@ public class ImapOptionsValidatorTests
     [InlineData("abcdefghijklmnopqrstuvwxyz0123456")]
     public void Rejects_other_account_ids(string accountId) =>
         Assert.False(Validator.Validate(null, Options(accountId)).Succeeded);
+
+    [Theory]
+    [InlineData("secret\n")]
+    [InlineData("secret\r")]
+    [InlineData("secret ")]
+    [InlineData(" secret")]
+    [InlineData("secret\0")]
+    public void Rejects_credentials_with_edge_whitespace_or_control_characters(string value)
+    {
+        var badPassword = Options("proton");
+        badPassword.Password = value;
+        var badUsername = Options("proton");
+        badUsername.Username = value;
+
+        Assert.False(Validator.Validate(null, badPassword).Succeeded);
+        Assert.False(Validator.Validate(null, badUsername).Succeeded);
+    }
 }
