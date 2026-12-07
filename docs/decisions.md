@@ -2,6 +2,30 @@
 
 Newest first. Removed and superseded decisions are in git history.
 
+## 2026-12-07: Credentials are Compose secrets, read with the key-per-file provider
+
+**Decision.**
+- In Compose, credentials (for now `Imap__Username` and `Imap__Password`) are file-based Compose secrets, mounted at `/run/secrets/<key>` with `target` set to the key in the double-underscore form.
+- The collector adds `AddKeyPerFile("/run/secrets", optional: true)` (`Microsoft.Extensions.Configuration.KeyPerFile` 11.0.0) after the default sources, so a secret file wins over environment variables and command-line arguments.
+- The provider is optional: outside a container the directory does not exist and adds nothing, so `dotnet run`, the AppHost and the integration tests are unchanged. A container started without its secrets fails startup in `ImapOptionsValidator`.
+- Secret files are written without a Windows line ending (`printf '%s'`). The provider strips one trailing `\n` only.
+- The container runs as the .NET images' non-root `app` user (UID and GID 1654). Each secret file on the host is owned by 1654 and mode `0400`.
+
+**Why.** Environment variables are visible through `docker inspect` and `/proc/<pid>/environ`, and can end up in logs. A secret file is visible only inside the container it is granted to. Secret files win so that a stray environment variable cannot replace a credential.
+
+**Consequences.**
+- Compose ignores `uid`, `gid` and `mode` for file-based secrets: it bind-mounts the host file, so the host file's owner and mode apply.
+- The .NET images define the `app` user but do not switch to it. The Dockerfile or Compose file sets it.
+
+**Not verified.** A real Docker run with Compose secrets. The Compose file and Dockerfiles do not exist yet.
+
+**Sources.**
+- Key-per-file provider: https://learn.microsoft.com/dotnet/core/extensions/configuration-providers#key-per-file-configuration-provider
+- Provider source at `v11.0.0`: https://github.com/dotnet/aspnetcore/tree/v11.0.0/src/Configuration.KeyPerFile/src
+- Default source order of `Host.CreateApplicationBuilder`: https://learn.microsoft.com/dotnet/core/extensions/generic-host
+- Compose secrets: https://docs.docker.com/compose/how-tos/use-secrets/ and https://docs.docker.com/reference/compose-file/container-spec/#secrets
+- .NET `app` user: https://learn.microsoft.com/dotnet/core/compatibility/containers/8.0/app-user and `APP_UID=1654` in https://github.com/dotnet/dotnet-docker/blob/main/src/runtime-deps/11.0/resolute/amd64/Dockerfile
+
 ## 2026-12-05: Integration tests run the built apps against Testcontainers and a stub Ollama
 
 **Decision.**
