@@ -1,8 +1,8 @@
 # Mothership
 
-Mothership reads a mail inbox over IMAP, summarizes each mail with a local LLM and shows the result on one overview page.
+Mothership is a personal assistant that is unlikely to go rogue. Code controls every data flow and starts every LLM call. The LLM never drives the system and has no tools. It reads your mail over IMAP, summarizes each mail with an LLM and shows the result on one overview page.
 
-Everything runs on your own machine or local network. No mail, summary or telemetry is sent to any service outside your local network, and there is no cloud LLM, not even as an option. Mothership only reads mail: it never sends, deletes, moves or flags anything.
+Mothership aims to keep your data out of the hands of large tech companies, and recommends running everything on your own machine or local network. It cannot force you to, but it has no cloud LLM support, not even as an option, and sends no mail, summary or telemetry to any outside service. It only reads mail: it never sends, deletes, moves or flags anything.
 
 Mail is the first source. Calendar, RSS feeds and others are planned (see `BACKLOG.md`).
 
