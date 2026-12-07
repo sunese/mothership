@@ -1,2 +1,6 @@
-*
-!bin/site
+bin/
+data.db*
+*_templ.go
+static/css/app.css
+Dockerfile
+.dockerignore
