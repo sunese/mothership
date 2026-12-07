@@ -1,5 +1,4 @@
 using Microsoft.Extensions.Options;
-using Mothership.Summarizer.Network;
 
 namespace Mothership.Summarizer.Configuration;
 
@@ -13,10 +12,6 @@ public sealed class LlmOptionsValidator : IValidateOptions<LlmOptions>
             || (endpoint.Scheme != Uri.UriSchemeHttp && endpoint.Scheme != Uri.UriSchemeHttps))
         {
             errors.Add("Llm:Endpoint must be an absolute http or https URL.");
-        }
-        else if (!LocalNetwork.ResolvesToLocalAsync(endpoint.DnsSafeHost, CancellationToken.None).GetAwaiter().GetResult())
-        {
-            errors.Add($"Llm:Endpoint host {endpoint.DnsSafeHost} must resolve only to loopback or private network addresses.");
         }
 
         if (string.IsNullOrWhiteSpace(options.Model))

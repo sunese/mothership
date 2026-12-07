@@ -7,7 +7,6 @@ using Microsoft.Extensions.Options;
 using Mothership.Summarizer;
 using Mothership.Summarizer.Configuration;
 using Mothership.Summarizer.Events;
-using Mothership.Summarizer.Network;
 using Mothership.Summarizer.Ollama;
 using Mothership.Summarizer.Summarization;
 using Mothership.Summarizer.Telemetry;
@@ -42,12 +41,10 @@ builder.Services.AddOptions<TelemetryOptions>()
 builder.Services.AddSingleton<IValidateOptions<TelemetryOptions>, TelemetryOptionsValidator>();
 builder.Services.AddSingleton<SummarizerTelemetry>();
 
-// Every connection to Ollama goes through LocalNetwork.ConnectAsync, which refuses
-// addresses outside the local network.
 builder.Services.AddSingleton<IModelClient>(sp =>
 {
     var llm = sp.GetRequiredService<IOptions<LlmOptions>>();
-    var http = new HttpClient(new SocketsHttpHandler { ConnectCallback = LocalNetwork.ConnectAsync })
+    var http = new HttpClient
     {
         BaseAddress = new Uri(llm.Value.Endpoint.TrimEnd('/') + "/"),
         Timeout = TimeSpan.FromSeconds(llm.Value.TimeoutSeconds),
@@ -76,7 +73,7 @@ builder.Services.AddSingleton<MailEventHandler>();
 builder.Services.AddHostedService<SummarizerBackgroundService>();
 
 // Logs, traces and metrics over OTLP, configured by the standard OTEL_* environment variables.
-// Nothing is exported unless OTEL_EXPORTER_OTLP_ENDPOINT is set, and only to the local network.
+// Nothing is exported unless OTEL_EXPORTER_OTLP_ENDPOINT is set.
 // https://opentelemetry.io/docs/languages/dotnet/exporters/#otlp
 // System.Net.Http traces and metrics are built into .NET 9 and later:
 // https://learn.microsoft.com/dotnet/core/diagnostics/distributed-tracing-builtin-activities
@@ -93,9 +90,8 @@ var openTelemetry = builder.Services.AddOpenTelemetry()
         .AddMeter(SummarizerTelemetry.Name)
         .AddMeter("System.Net.Http")
         .AddRuntimeInstrumentation());
-if (OtlpEndpoints.Configured(builder.Configuration) is { Count: > 0 } endpoints)
+if (!string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]))
 {
-    await OtlpEndpoints.RequireLocalAsync(endpoints);
     openTelemetry.UseOtlpExporter();
 }
 

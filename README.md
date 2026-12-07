@@ -2,7 +2,7 @@
 
 Mothership is a personal assistant that is unlikely to go rogue. Code controls every data flow and starts every LLM call. The LLM never drives the system and has no tools. It reads your mail over IMAP, summarizes each mail with an LLM and shows the result on one overview page.
 
-Mothership aims to keep your data out of the hands of large tech companies, and recommends running everything on your own machine or local network. It cannot force you to, but it has no cloud LLM support, not even as an option, and sends no mail, summary or telemetry to any outside service. It only reads mail: it never sends, deletes, moves or flags anything.
+Mothership aims to keep your data out of the hands of large tech companies. **We strongly recommend running everything, including the models, on your own machine or local network.** This is not enforced: the summarizer sends the text of every mail to whatever Ollama endpoint you configure. It only reads mail: it never sends, deletes, moves or flags anything.
 
 Mail is the first source. Calendar, RSS feeds and others are planned (see `BACKLOG.md`).
 
@@ -10,7 +10,7 @@ Mail is the first source. Calendar, RSS feeds and others are planned (see `BACKL
 
 - A Linux server with Docker Engine and Docker Compose v2.
 - An IMAP server on your machine or local network that supports STARTTLS. Implicit TLS (port 993) is not supported. For Proton Mail, see [Tip: Proton Mail Bridge](#tip-proton-mail-bridge).
-- [Ollama](https://ollama.com) 0.40 or later, on the server or another machine on your local network.
+- [Ollama](https://ollama.com) 0.40 or later, preferably on the server or another machine on your local network. If you point `OLLAMA_ENDPOINT` outside it, your mail leaves your network, unencrypted if the URL is `http`. Mothership sends no API key.
 
 ## Set up
 

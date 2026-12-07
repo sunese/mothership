@@ -215,19 +215,6 @@ public sealed class SummarizerTests(KafkaFixture kafka) : IClassFixture<KafkaFix
         Assert.Single(RequestsFor(stub, first.MailId, StubOllama.ChatPath));
     }
 
-    [Theory]
-    [InlineData("http://8.8.8.8:11434")]
-    [InlineData("http://[2001:4860:4860::8888]:11434")]
-    public async Task Refuses_to_start_with_an_endpoint_outside_the_local_network(string endpoint)
-    {
-        await using var summarizer = StartSummarizer(endpoint);
-
-        var exitCode = await summarizer.WaitForExitAsync();
-
-        Assert.NotEqual(0, exitCode);
-        Assert.Contains("must resolve only to loopback or private network addresses", summarizer.Output);
-    }
-
     [Fact]
     public async Task Exits_without_summarizing_when_mail_is_off()
     {
