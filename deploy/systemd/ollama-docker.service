@@ -1,0 +1,14 @@
+# Forwards connections from ollama-docker.socket to Ollama on loopback.
+# Started by the socket, never on its own. Ollama's own settings are not changed.
+# https://www.freedesktop.org/software/systemd/man/latest/systemd-socket-proxyd.html
+
+[Unit]
+Description=Ollama proxy for Docker containers
+Requires=ollama-docker.socket
+After=ollama-docker.socket
+
+[Service]
+Type=notify
+# The address Ollama listens on.
+ExecStart=/usr/lib/systemd/systemd-socket-proxyd 127.0.0.1:11434
+DynamicUser=yes

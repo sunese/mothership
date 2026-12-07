@@ -36,7 +36,40 @@ ollama pull qwen3.5:9b
 ollama pull pplx-decider-flash
 ```
 
-Ollama must listen on an address the containers can reach, not only on `127.0.0.1`. Set `OLLAMA_HOST` in Ollama's service (for example `0.0.0.0:11434`) and make sure your firewall does not open port 11434 to the internet.
+#### Let the containers reach Ollama
+
+If Ollama runs on another machine, set `OLLAMA_ENDPOINT` in `.env` (step 3) to its address, for example `http://192.168.1.20:11434`. Ollama there must listen on that address.
+
+If Ollama runs on the server, first test whether a container can reach it:
+
+```sh
+docker run --rm --add-host=host.docker.internal:host-gateway curlimages/curl --silent --show-error --max-time 5 http://host.docker.internal:11434/api/version
+```
+
+If it prints a version, there is nothing to do.
+
+If it fails, the usual reason is that Ollama listens only on `127.0.0.1`, its default. `deploy/systemd/` has a small systemd socket that forwards connections from Docker to Ollama, without changing Ollama or its `OLLAMA_HOST`. From the repository folder:
+
+```sh
+sudo cp deploy/systemd/ollama-docker.* /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now ollama-docker.socket
+```
+
+Then run the test again.
+
+The socket listens on `172.17.0.1:11434`, Docker's default bridge address, and forwards to `127.0.0.1:11434`. If either differs on your server (`ip -4 addr show docker0`, and your `OLLAMA_HOST`), edit the two files before copying them. Every container on the server can use Ollama through it.
+
+If the test still fails and the server runs a firewall, it must allow connections from Docker containers to port 11434.
+
+To remove the forwarder:
+
+```sh
+sudo systemctl disable --now ollama-docker.socket
+sudo systemctl stop ollama-docker.service
+sudo rm /etc/systemd/system/ollama-docker.*
+sudo systemctl daemon-reload
+```
 
 ### 3. Fill in your settings
 
@@ -96,7 +129,7 @@ The overview page is published on port 8080 of every network interface of the se
 - **The page says no sources are turned on**: fill in a source's credentials in `.env`, then run `docker compose up -d`.
 - **The collector or summarizer shows as exited**: with mail off, both exit at once with code 0 and stay stopped. `docker compose logs collector` says "Mail is off".
 - **The collector stops at startup**: `docker compose logs collector` names the setting that is wrong. A certificate mismatch means the fingerprint in `.env` is not the server's.
-- **Mail shows no summary**: `docker compose logs summarizer`. Usually Ollama is not reachable from the containers, or a model is not pulled.
+- **Mail shows no summary**: `docker compose logs summarizer`. Usually Ollama is not reachable from the containers (see [Let the containers reach Ollama](#let-the-containers-reach-ollama)), or a model is not pulled.
 
 ## Tip: Proton Mail Bridge
 

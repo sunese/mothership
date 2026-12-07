@@ -1,0 +1,15 @@
+# Opens Ollama's port to containers on the Docker host's docker0 address.
+# Connections start ollama-docker.service, which forwards them to Ollama on 127.0.0.1.
+# https://www.freedesktop.org/software/systemd/man/latest/systemd.socket.html
+
+[Unit]
+Description=Ollama for Docker containers
+
+[Socket]
+# The docker0 address. Check it with: ip -4 addr show docker0
+ListenStream=172.17.0.1:11434
+# Lets the socket bind before Docker has created docker0.
+FreeBind=yes
+
+[Install]
+WantedBy=sockets.target

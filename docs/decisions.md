@@ -30,6 +30,30 @@ Newest first. Removed and superseded decisions are in git history.
 - `pull_policy`: https://docs.docker.com/reference/compose-file/services/#pull_policy
 - Merging Compose files: https://docs.docker.com/compose/how-tos/multiple-compose-files/merge/
 
+## 2026-12-07: Ollama on loopback is reached through a systemd socket proxy
+
+Applies only when Ollama runs on the Docker host and containers cannot already reach it.
+
+**Decision.**
+- Ollama's configuration, including `OLLAMA_HOST`, is left as the owner has it.
+- `deploy/systemd/ollama-docker.socket` listens on the `docker0` address (`172.17.0.1:11434`) and starts `ollama-docker.service`, which runs `systemd-socket-proxyd 127.0.0.1:11434` as a dynamic unprivileged user.
+- The README tests reachability first, and changes no firewall rules.
+
+**Why.** An existing Ollama installation keeps working as before, and its port is not opened to the LAN. The Ollama FAQ's way, `OLLAMA_HOST=0.0.0.0`, replaces the owner's setting and needs a firewall to keep the unauthenticated API private. Binding Ollama to the `docker0` address also replaces the setting, and breaks clients that use `127.0.0.1`.
+
+**Consequences.**
+- Every container on the host can use Ollama, including pulling and deleting models.
+- A host firewall that blocks containers still blocks the forwarder.
+- Needs systemd. Rootless Docker is not covered.
+
+**Not verified.** None of this has run on Linux. Ollama on loopback checks the `Host` header; a summary of `server/routes.go` says names ending in `.internal`, such as `host.docker.internal`, are accepted.
+
+**Docs.**
+- https://docs.ollama.com/faq
+- https://docs.docker.com/reference/cli/dockerd/ (`host-gateway`)
+- https://github.com/ollama/ollama/blob/main/server/routes.go
+- https://www.freedesktop.org/software/systemd/man/latest/systemd-socket-proxyd.html
+
 ## 2026-12-07: A source is on when its credentials are set
 
 **Decision.**
@@ -138,7 +162,7 @@ sudo systemctl enable --now proton-bridge-docker.socket
 After the switch, only `docker compose config` was run against `deploy/compose.yaml`: it does not print secret values. The full stack has not been run again.
 
 **Not verified.**
-- Linux Docker Engine. On Linux, `host.docker.internal` resolves to the Docker bridge gateway, and Ollama must listen on it, not only on 127.0.0.1.
+- Linux Docker Engine. On Linux, `host.docker.internal` resolves to the Docker bridge gateway, and Ollama must listen on it or be forwarded to from it (see the Ollama socket proxy entry).
 - A real IMAP server, TLS and the certificate fingerprint.
 - An amd64 build.
 
