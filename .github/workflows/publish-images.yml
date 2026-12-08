@@ -17,7 +17,14 @@ permissions:
   contents: read
 
 jobs:
+  test:
+    if: github.event_name != 'pull_request'
+    uses: ./.github/workflows/test.yml
+
   image:
+    needs: test
+    # Pull requests skip the test job here (test.yml runs on its own) and still build.
+    if: ${{ !failure() && !cancelled() }}
     runs-on: ubuntu-latest
     permissions:
       contents: read

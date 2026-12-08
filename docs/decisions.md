@@ -92,6 +92,19 @@ Nimble's margin on the injection fixture is smaller than that of `pplx-decider-f
 - https://ollama.com/library/nimble/tags
 - https://docs.ollama.com/capabilities/decision
 
+## 2026-12-07: Tests gate main and publishing
+
+**Decision.**
+- `.github/workflows/test.yml` has two jobs: `dotnet` (build and test, including the integration tests) and `go` (templ generate, gofmt, vet, build, test). It runs on pull requests to `main`.
+- `publish-images.yml` calls it on pushes to `main` and version tags, and publishes only if both jobs pass.
+
+**Why.** Nothing ran the tests, and a failing `main` was still published as `latest`.
+
+**Sources.**
+- https://github.com/actions/setup-dotnet
+- https://github.com/actions/setup-go
+- https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows
+
 ## 2026-12-07: Compose runs published images; building from source is an override
 
 **Decision.**
