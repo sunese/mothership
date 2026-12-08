@@ -4,7 +4,7 @@
 #   v1.2.3 -> 1.2.3, 1.2
 # https://docs.github.com/en/actions/tutorials/publish-packages/publish-docker-images
 # https://github.com/docker/build-push-action and https://github.com/docker/metadata-action
-name: Publish images
+name: Build images
 
 on:
   push:
@@ -18,10 +18,12 @@ permissions:
 
 jobs:
   test:
+    name: pre-publish tests
     if: github.event_name != 'pull_request'
     uses: ./.github/workflows/test.yml
 
   image:
+    name: ${{ matrix.name }}
     needs: test
     # Pull requests skip the test job here (test.yml runs on its own) and still build.
     if: ${{ !failure() && !cancelled() }}
