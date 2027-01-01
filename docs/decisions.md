@@ -2,6 +2,26 @@
 
 Newest first. Removed and superseded decisions are in git history.
 
+## 2027-01-01: The collector reports errors to GlitchTip
+
+**Decision.**
+- The collector uses `Sentry.Extensions.Hosting` 7.1.1 (`UseSentry`), only when `SENTRY_DSN` is set. GlitchTip accepts the Sentry protocol.
+- Log entries at Error and above become events. Earlier entries at Information and above are attached as breadcrumbs.
+- Sentry's tracing and structured logs stay off. Traces and logs already go out over OTLP.
+- In Compose the DSN is set with `COLLECTOR_SENTRY_DSN`. It is an ordinary variable, not a secret file: it only allows sending events to the project.
+
+**Why.** An unhandled exception stops the collector. GlitchTip groups these errors and keeps them with their stack trace.
+
+**Consequences.**
+- Events carry exception messages, stack traces, log messages, loaded assemblies and operating system details. The collector's own log messages hold mail ids and counts, no subject, sender or body. Exception messages from libraries are not filtered.
+- Errors before `builder.Build()` are not reported.
+
+**Verified.** In the AppHost on macOS with the mail server stopped: the timeout was sent once to GlitchTip, which accepted it, and the payload held no mail content. **Not verified:** Compose, Kubernetes, events for other kinds of errors.
+
+**Sources.**
+- https://docs.sentry.io/platforms/dotnet/guides/extensions-hosting/
+- `UseSentry` and its defaults: https://github.com/getsentry/sentry-dotnet/tree/7.1.1/src/Sentry.Extensions.Hosting
+
 ## 2026-12-07: The page updates live over server-sent events
 
 **Decision.**

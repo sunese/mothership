@@ -67,6 +67,8 @@ services:
       Imap__Since: ${MAIL_SINCE:-}
       OTEL_SERVICE_NAME: collector
       OTEL_EXPORTER_OTLP_ENDPOINT: http://dashboard:18889
+      # Empty: no errors are sent.
+      SENTRY_DSN: ${COLLECTOR_SENTRY_DSN:-}
     # Lets Imap__Host name an IMAP server on the Docker host as host.docker.internal.
     extra_hosts:
       - host.docker.internal:host-gateway
