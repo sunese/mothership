@@ -2,6 +2,14 @@
 
 Newest first. Removed and superseded decisions are in git history.
 
+## 2027-01-01: Pull requests do not build images
+
+**Decision.** `publish-images.yml` runs only on pushes to `main` and version tags. Pull requests run `test.yml` only.
+
+**Why.** Every change was built twice for two platforms: in the pull request, where the images were discarded, and again after the merge.
+
+**Consequences.** A broken Dockerfile is found after the merge. That image is then not published, and its `latest` stays at the previous build. To check a Dockerfile change before merging, build with `deploy/compose.build.yaml`.
+
 ## 2027-01-01: The collector reports errors to GlitchTip
 
 **Decision.**
@@ -128,7 +136,7 @@ Nimble's margin on the injection fixture is smaller than that of `pplx-decider-f
 ## 2026-12-07: Compose runs published images; building from source is an override
 
 **Decision.**
-- A GitHub Actions workflow (`.github/workflows/publish-images.yml`) builds the collector, summarizer and `Web` images for linux/amd64 and linux/arm64. Pull requests only build them. Pushes to `main` publish them to `ghcr.io/sunese/mothership-<app>` as `latest` and `sha-<short sha>`; version tags `vX.Y.Z` publish `X.Y.Z` and `X.Y`.
+- A GitHub Actions workflow (`.github/workflows/publish-images.yml`) builds the collector, summarizer and `Web` images for linux/amd64 and linux/arm64. Pushes to `main` publish them to `ghcr.io/sunese/mothership-<app>` as `latest` and `sha-<short sha>`; version tags `vX.Y.Z` publish `X.Y.Z` and `X.Y`.
 - `deploy/compose.yaml` uses only these images, with the tag `${MOTHERSHIP_VERSION:-latest}`. A user needs `compose.yaml` and `.env.example`, not the repository.
 - `deploy/compose.build.yaml` adds `build:` and `pull_policy: build` to the three app services. `docker compose -f compose.yaml -f compose.build.yaml up -d` builds from source, as before.
 - `kafka-init` runs `apache/kafka:4.2.2` with `create-topics.sh` mounted from a Compose config with inline `content` (Compose 2.23.1 or later), instead of a bind mount of the file. The file moves to `dev/kafka-init/create-topics.sh`, because only the AppHost and the integration tests use it. `compose.yaml` holds a copy, with `$` written as `$$`. Both must be changed together.
