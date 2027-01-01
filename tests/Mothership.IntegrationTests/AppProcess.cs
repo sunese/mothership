@@ -117,6 +117,7 @@ public sealed class AppProcess : IAsyncDisposable
     private static bool IsAppSetting(string key) =>
         key is "DOTNET_ENVIRONMENT" or "ASPNETCORE_ENVIRONMENT"
         || key.StartsWith("OTEL_", StringComparison.Ordinal)
+        || key.StartsWith("SENTRY_", StringComparison.Ordinal)
         || key.StartsWith("ConnectionStrings__", StringComparison.Ordinal)
         || key.StartsWith("Imap__", StringComparison.Ordinal)
         || key.StartsWith("Llm__", StringComparison.Ordinal)

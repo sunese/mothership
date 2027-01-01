@@ -72,6 +72,14 @@ if (!string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOIN
     openTelemetry.UseOtlpExporter();
 }
 
+// Errors to GlitchTip, which accepts the Sentry protocol. Nothing is sent unless SENTRY_DSN is set.
+// Log entries at Error and above become events; earlier entries at Information and above are attached to them.
+// https://docs.sentry.io/platforms/dotnet/guides/extensions-hosting/
+if (builder.Configuration["SENTRY_DSN"] is { } dsn && !string.IsNullOrWhiteSpace(dsn))
+{
+    builder.UseSentry(dsn);
+}
+
 var host = builder.Build();
 
 await host.RunAsync();
